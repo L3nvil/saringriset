@@ -60,6 +60,7 @@ def requirements(workspace: Path) -> None:
         "matplotlib": "matplotlib",
         "onnx": "onnx",
         "onnxruntime": "onnxruntime",
+        "onnxscript": "onnxscript",
         "joblib": "joblib",
         "scipy": "scipy",
     }

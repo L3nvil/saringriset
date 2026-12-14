@@ -176,12 +176,14 @@ def parse_csabstruct_file(path: Path) -> DatasetSplit:
     labels: list[int] = []
     paper_ids: list[str] = []
     with path.open("r", encoding="utf-8", errors="replace") as handle:
-        for line in handle:
+        for record_index, line in enumerate(handle):
             line = line.strip()
             if not line:
                 continue
             record = json.loads(line)
-            abstract_id = str(record.get("abstract_id", len(paper_ids)))
+            # The distributed CSAbstruct files repeat abstract_id=0 for every
+            # record, so use a per-file record index as the document key.
+            record_id = f"{path.stem}:{record_index}"
             for sentence, raw_label in zip(record.get("sentences", []), record.get("labels", [])):
                 role = CSABSTRUCT_LABELS.get(str(raw_label).strip().lower())
                 sentence = str(sentence).strip()
@@ -189,7 +191,7 @@ def parse_csabstruct_file(path: Path) -> DatasetSplit:
                     continue
                 sentences.append(sentence)
                 labels.append(ROLE_INDEX[role])
-                paper_ids.append(abstract_id)
+                paper_ids.append(record_id)
     return DatasetSplit(sentences=sentences, labels=labels, paper_ids=paper_ids)
 
 

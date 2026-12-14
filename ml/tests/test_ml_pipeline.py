@@ -10,7 +10,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "ml"))
 sys.path.insert(0, str(ROOT / "backend"))
 
-from data_loader import DatasetSplit, load_synthetic, parse_pubmed_file  # noqa: E402
+from data_loader import (  # noqa: E402
+    DatasetSplit,
+    load_synthetic,
+    parse_csabstruct_file,
+    parse_pubmed_file,
+)
 from train_benchmark import compute_metrics, parse_args, train_tfidf  # noqa: E402
 
 
@@ -42,6 +47,19 @@ def test_pubmed_tab_format_parser(tmp_path):
     assert len(split) == 6
     assert split.labels[0] == 0
     assert split.paper_ids[-1] == "222"
+
+
+def test_csabstruct_duplicate_abstract_ids_become_unique_documents(tmp_path):
+    fixture = tmp_path / "mini_cs.jsonl"
+    lines = [
+        '{"abstract_id": 0, "sentences": ["Background one.", "Method one."], "labels": ["background", "method"]}',
+        '{"abstract_id": 0, "sentences": ["Result two.", "Other two."], "labels": ["result", "other"]}',
+    ]
+    fixture.write_text("\n".join(lines), encoding="utf-8")
+    split = parse_csabstruct_file(fixture)
+    assert len(split) == 4
+    assert len(set(split.paper_ids)) == 2
+    assert split.labels == [0, 2, 3, 4]
 
 
 def test_metrics_are_computed_from_arrays():

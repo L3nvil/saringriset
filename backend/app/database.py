@@ -366,6 +366,16 @@ def list_access_codes(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]
 # ---------------------------------------------------------------------------
 # Jobs
 # ---------------------------------------------------------------------------
+def purge_expired_jobs(max_age_hours: int | None = None) -> int:
+    """Enforce the 24h retention TTL for uploaded-paper results."""
+    init_db()
+    hours = settings.data_ttl_hours if max_age_hours is None else max_age_hours
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).replace(microsecond=0).isoformat()
+    with get_conn() as conn:
+        cursor = conn.execute("DELETE FROM jobs WHERE created_at < ?", (cutoff,))
+        return int(cursor.rowcount or 0)
+
+
 def save_job(job_id: str, session_id: str, result: dict[str, Any], status: str = "completed") -> None:
     init_db()
     with get_conn() as conn:
@@ -385,6 +395,7 @@ def save_job(job_id: str, session_id: str, result: dict[str, Any], status: str =
 
 def get_job(session_id: str, job_id: str) -> dict[str, Any] | None:
     init_db()
+    purge_expired_jobs()
     with get_conn() as conn:
         row = conn.execute(
             "SELECT * FROM jobs WHERE id = ? AND session_id = ?", (job_id, session_id)
@@ -402,6 +413,7 @@ def get_job(session_id: str, job_id: str) -> dict[str, Any] | None:
 
 def list_jobs(session_id: str, limit: int = 20) -> list[dict[str, Any]]:
     init_db()
+    purge_expired_jobs()
     with get_conn() as conn:
         rows = conn.execute(
             "SELECT id, created_at, status, paper_count FROM jobs "
@@ -493,6 +505,18 @@ def admin_stats(days: int = 14) -> dict[str, Any]:
         "revenue_proof": revenue_proof(limit=25),
         "generated_at": utcnow(),
     }
+
+
+def anonymized_logs(limit: int = 10_000) -> list[dict[str, Any]]:
+    """Return anonymized usage rows for the admin CSV export (no filenames/text)."""
+    init_db()
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT created_at, event, session_hash, COALESCE(job_id, '') AS job_id, meta_json "
+            "FROM usage_logs ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def revenue_proof(limit: int = 25) -> list[dict[str, Any]]:

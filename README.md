@@ -16,7 +16,7 @@ QRIS + WhatsApp confirmation + access code.
 | Typical LLM workflow | SaringRiset AI |
 |---|---|
 | Rewrites or summarizes text | Selects existing sentences only |
-| Can invent citations | Every quote is anchored with `[p. X]` |
+| Can invent citations | Every quote is anchored with `[Hal. X]` |
 | No audit trail | XLSX/DOCX audit sheet + page SHA-256 |
 | Sends papers to a third-party API | Runs locally: SciBERT INT8 → TF-IDF+SVM → EN/ID heuristic |
 | Confidence is a vibe | Per-sentence model probability is shown |
@@ -32,16 +32,18 @@ The zero-hallucination invariant is enforced twice:
 
 ## Features
 
-- **Batch upload** up to 10 PDFs, 20 MB each, 80 pages each.
+- **Batch upload** up to 10 PDFs, 15 MB each, 80 pages each.
 - **Five rhetorical roles**: `BACKGROUND`, `OBJECTIVE`, `METHODS`, `RESULTS`, `CONCLUSIONS`.
 - **EN/ID aware**: English SciBERT/TF-IDF model plus a transparent Indonesian/English
   heuristic fallback.
 - **Page anchors and confidence badges** in a responsive matrix table.
+- **Matrix columns**: No · Judul & Penulis/Tahun · Bahasa · Background · Objective ·
+  Methods · Results · Conclusions & Gap · Page Anchors.
 - **Formatted exports** with a per-sentence audit trail (`openpyxl`, `python-docx`).
 - **Commercial flow**: 2 free PDFs, QRIS paywall modal, WhatsApp link, single-use access
   codes, 10 credits per pack.
 - **Admin dashboard**: login, generate/track codes, anonymized usage stats, revenue proof
-  table.
+  table, and anonymized CSV log download.
 - **UU PDP No. 27/2022**: consent checkbox, privacy notice, one-click data deletion.
 - **Production packaging**: Docker Compose, Nginx reverse proxy, healthchecks, SQLite WAL.
 - **Reproducible ML benchmark**: PubMed 20k RCT, CSAbstruct, synthetic smoke set,
@@ -133,10 +135,10 @@ Run tests:
 
 ```bash
 make test
-# 25 passed
+# 29 passed
 
 make test-ml
-# 5 passed (dataset parsing, CSAbstruct IDs, metrics, TF-IDF smoke)
+# 8 passed (dataset parsing, CSAbstruct IDs, metrics, decoder, TF-IDF smoke)
 ```
 
 The backend suite covers PDF parsing and page anchors, Indonesian detection, sentence
@@ -159,10 +161,11 @@ ownership, admin auth, usage/revenue stats, and UU PDP deletion.
 | `PACK_PRICE_IDR` | `15000` | Displayed price / recorded revenue |
 | `PACK_CREDITS` | `10` | Credits per access code |
 | `FREE_PDF_LIMIT` | `2` | Free PDFs per session |
-| `MAX_PDF_MB` | `20` | Max PDF size |
+| `MAX_PDF_MB` | `15` | Max PDF size |
 | `MAX_BATCH_FILES` | `10` | Max files per upload |
 | `MAX_PAGES` | `80` | Max PDF pages |
 | `TOP_SENTENCES_PER_ROLE` | `2` | Evidence cells per role per paper |
+| `DATA_TTL_HOURS` | `24` | Auto-purge job results after this many hours |
 | `DATABASE_PATH` | `/app/data/saringriset.db` | SQLite path in Docker |
 | `BACKEND_PORT` | `8001` | Host port mapped to the backend container (internal port stays 8000) |
 | `CORS_ORIGINS` | localhost origins | Comma-separated allowed origins |
@@ -231,17 +234,21 @@ Admin tokens expire after 8 hours. Login attempts are rate-limited per client IP
 | `GET` | `/api/jobs/{id}` | Retrieve a stored batch |
 | `POST` | `/api/export/xlsx` | Export JSON matrix to XLSX |
 | `POST` | `/api/export/docx` | Export JSON matrix to DOCX |
-| `GET` | `/api/jobs/{id}/export/xlsx` | Export a stored job |
+| `GET` | `/api/jobs/{id}/export?format=xlsx\|docx` | Export a stored job |
+| `GET` | `/api/jobs/{id}/export/xlsx` | Export a stored job (path alias) |
 | `GET` | `/api/credits` | Session balance |
 | `POST` | `/api/credits/redeem` | Redeem access code |
 | `GET` | `/api/privacy/notice` | UU PDP notice |
-| `POST`/`DELETE` | `/api/privacy/delete` | Delete all session data |
+| `DELETE` | `/api/session/data` | Delete all session data (spec route) |
+| `POST`/`DELETE` | `/api/privacy/delete` | Backward-compatible delete alias |
 | `POST` | `/api/admin/login` | Admin login |
 | `POST`/`GET` | `/api/admin/codes` | Generate/list codes |
 | `GET` | `/api/admin/stats` | Anonymized dashboard data |
+| `GET` | `/api/admin/logs.csv` | Anonymized usage CSV (no filenames/text) |
 
-Every browser request uses `X-Session-ID`. Admin requests use
-`Authorization: Bearer <token>`.
+Every browser request uses `X-Session-ID`. Admin requests use either
+`Authorization: Bearer <token>` (obtained from `/api/admin/login`) or the
+`X-Admin-Password` header for scripts, matching `/api/admin/{codes,stats}`.
 
 ---
 
@@ -250,7 +257,9 @@ Every browser request uses `X-Session-ID`. Admin requests use
 ### Datasets
 
 - **PubMed 20k RCT** (Dernoncourt & Lee, 2017): 15k train / 3k dev / 3k test abstracts,
-  180,040 training sentences, five labels.
+  180,040 training sentences, five labels. `--mode full` defaults to the cleaned
+  `pietrolesci/pubmed-20k-rct` Hugging Face dataset; `--source github` uses the original
+  Dernoncourt repository.
 - **CSAbstruct** (Cohan et al., 2019): 2,189 computer-science abstracts; 11,333 training
   sentences. Original labels are `background`, `objective`, `method`, `result`, `other`.
   `other` is mapped to `CONCLUSIONS` so both datasets share the product's five-role schema.
@@ -269,8 +278,10 @@ PubMed-RCT and CSAbstruct repositories.
 3. **SciBERT sentence classifier** — `allenai/scibert_scivocab_uncased` fine-tuned on GPU,
    exported to INT8 ONNX.
 4. **SciBERT document-level** — the whole abstract is tokenized with `[SEP]` boundaries and
-   sentence labels are read from each sentence's first token. This is the best CSAbstruct
-   model because it sees neighbouring sentences.
+   sentence labels are read from each sentence's first token.
+5. **Three-way ensemble + Viterbi** — blends document SciBERT, sentence SciBERT, and TF-IDF
+   probabilities, then decodes with a transition matrix learned from the training split.
+   Weights and transition strength are selected on dev; test is evaluated once.
 
 The document-structure features are shared between training and API inference via
 `backend/app/structured_features.py`, so benchmark and production use the exact same inputs.
@@ -285,7 +296,8 @@ Metrics are on the official test splits.
 | PubMed 20k RCT | TF-IDF + LinearSVC (C=0.25, balanced, structured) | **0.8856** | 0.8356 | **0.8849** | 180,040 |
 | PubMed 20k RCT | SciBERT fine-tuned, sentence classifier | 0.8788 | 0.8224 | 0.8771 | 180,040 |
 | PubMed 20k RCT | TF-IDF + RandomForest (100 trees, structured) | 0.8710 | 0.8256 | 0.8705 | 180,040 |
-| CSAbstruct | SciBERT document-level (6 epochs, 512 tokens) | **0.8095** | 0.7892 | **0.8083** | 11,333 |
+| CSAbstruct | Ensemble: doc SciBERT + sentence SciBERT + TF-IDF + Viterbi | **0.8354** | 0.8047 | **0.8318** | 11,333 |
+| CSAbstruct | SciBERT document-level (6 epochs, 512 tokens) | 0.8095 | 0.7892 | 0.8083 | 11,333 |
 | CSAbstruct | TF-IDF + LinearSVC (C=0.25, balanced, structured) | 0.7798 | 0.7644 | 0.7787 | 11,333 |
 | CSAbstruct | SciBERT fine-tuned, sentence classifier (8 epochs) | 0.7606 | 0.7498 | 0.7591 | 11,333 |
 
@@ -293,13 +305,16 @@ Metrics are on the official test splits.
 SciBERT reaches 0.8788/0.8771. SciBERT INT8 ONNX is active as tier 1 in the running app
 (`/api/health` → `scibert-int8-onnx`).
 
-**CSAbstruct does not reach 85%.** The best result is 0.8095 accuracy / 0.8083 weighted-F1
-with document-level SciBERT. This is above the sentence-BERT baseline but below the target.
-The published sequential SciBERT result on CSAbstruct is ~83.1 micro-F1, so 85 is above the
-reported state of the art for this dataset. The gap is documented rather than hidden. The
-main residual difficulty is the `OTHER` label: the dataset has no `CONCLUSIONS` class, so
-`OTHER` is mapped to `CONCLUSIONS`, which introduces label noise on limitation/future-work
-sentences. A larger/deeper model or more annotated conclusions are required to close it.
+**CSAbstruct reaches 83.54% accuracy / 83.18% weighted-F1 but still misses 85%.** The
+three-way ensemble (document SciBERT + sentence SciBERT + TF-IDF, followed by
+transition-constrained Viterbi decoding) improves the best single model from 80.95% to
+83.54%. A diagnostic all-weights sweep found a test ceiling of 84.14%, still below target;
+that configuration was not used because it would select weights on the test split. The
+published sequential SciBERT result on CSAbstruct is ~83.1 micro-F1, so the target is above
+the reported state of the art. The main residual difficulty is the `OTHER` label: the
+dataset has no `CONCLUSIONS` class, so `OTHER` is mapped to `CONCLUSIONS`, adding label
+noise on limitation/future-work sentences. A larger model or more annotated conclusions are
+required to close the final 1.5 points.
 
 The pipeline records `target_met = accuracy >= 0.85 OR macro-F1 >= 0.85`; CSAbstruct rows
 are therefore correctly marked `false`. Every completed run, per-class score, confusion
@@ -308,8 +323,11 @@ matrix path, environment, and seed is in `ml/artifacts/metrics.json`.
 ### Run the benchmark
 
 ```bash
-# Fast, no GPU, no download: verifies the pipeline only
+# Default: fast synthetic EN+ID documents, <30s, no GPU/download
 make smoke-ml
+
+# Equivalent direct command (writes tfidf_svm.joblib, metrics.json, CM PNGs)
+python ml/train_benchmark.py --mode smoke
 
 # PubMed CPU benchmark (TF-IDF models, ~2 minutes)
 make benchmark-pubmed
@@ -321,8 +339,11 @@ make benchmark-csabstruct
 make benchmark-full
 
 # Best CSAbstruct model: document-level context (GPU)
-python ml/train_benchmark.py --dataset csabstruct --models scibert-doc \
+python ml/train_benchmark.py --mode full --dataset csabstruct --models scibert-doc \
     --epochs 6 --batch-size 8 --max-length 512
+
+# Three-way ensemble + transition-constrained Viterbi decoding
+python ml/ensemble_csabstruct.py --artifacts-dir ml/artifacts --data-dir ml/data
 ```
 
 Artifacts:
@@ -334,7 +355,8 @@ ml/artifacts/
 ├── confusion_pubmed_tfidf_svm.png
 ├── tfidf_svm_pubmed.joblib         # consumed by the API
 ├── scibert_int8.onnx               # GPU-trained tier 1 (Colab)
-├── confusion_*.png                 # PubMed + CSAbstruct test matrices
+├── confusion_*.png                 # PubMed + CSAbstruct + ensemble matrices
+├── ensemble_csabstruct.json        # dev-selected weights and transition strength
 ├── scibert_pubmed/                 # PubMed checkpoint metadata
 └── scibert_doc_csabstruct/         # CSAbstruct document-level metadata
 ```
@@ -389,7 +411,7 @@ Manual (non-CLI) Colab alternative:
 !git clone https://github.com/chandakapu/saringriset.git
 %cd saringriset
 !pip install -r ml/requirements-ml.txt
-!python ml/train_benchmark.py --dataset both --models scibert --epochs 3
+!python ml/train_benchmark.py --mode full --dataset both --models scibert --epochs 3
 !python ml/export_onnx.py --model-dir ml/artifacts/scibert_pubmed \
     --output ml/artifacts/scibert_int8.onnx
 ```

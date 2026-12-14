@@ -7,7 +7,9 @@ turned into free credits.
 from __future__ import annotations
 
 import base64
+import csv
 import hashlib
+import io
 import hmac
 import secrets
 import threading
@@ -15,7 +17,7 @@ import time
 from collections import defaultdict, deque
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import database
@@ -82,7 +84,12 @@ def _token_valid(token: str) -> bool:
 def require_admin(
     authorization: str | None = Header(default=None),
     x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+    x_admin_password: str | None = Header(default=None, alias="X-Admin-Password"),
 ) -> None:
+    # The original dashboard uses a short-lived bearer token.  The spec also
+    # requires a simple X-Admin-Password path for scripts and CSV exports.
+    if x_admin_password and hmac.compare_digest(x_admin_password, settings.admin_password):
+        return
     token = x_admin_token or ""
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization[7:].strip()
@@ -181,6 +188,32 @@ def get_codes(
 @router.get("/stats", dependencies=[Depends(require_admin)])
 def get_stats(days: int = Query(default=14, ge=1, le=90)) -> dict[str, Any]:
     return database.admin_stats(days=days)
+
+
+@router.get("/logs.csv", dependencies=[Depends(require_admin)])
+def export_anonymized_logs() -> Response:
+    rows = database.anonymized_logs()
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["created_at", "event", "session_hash", "job_id", "meta_json"])
+    for row in rows:
+        writer.writerow(
+            [
+                row["created_at"],
+                row["event"],
+                row["session_hash"][:12],
+                row["job_id"],
+                row["meta_json"],
+            ]
+        )
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="saringriset_usage_logs.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.get("/revenue", dependencies=[Depends(require_admin)])

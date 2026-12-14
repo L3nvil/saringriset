@@ -252,6 +252,60 @@ def _maybe_limit(bundle: DatasetBundle, limit: int | None, seed: int) -> Dataset
     return bundle
 
 
+
+def load_pubmed_hf(limit: int | None = None, seed: int = 42) -> DatasetBundle:
+    """Load ``pietrolesci/pubmed-20k-rct`` from the Hugging Face Hub.
+
+    The dataset's integer labels are mapped by name, not by position:
+    background=0, conclusions=1, methods=2, objective=3, results=4.
+    Documents are grouped by ``abstract_id`` so sentence splits cannot leak
+    across paper boundaries.
+    """
+    try:
+        from datasets import load_dataset  # type: ignore
+    except Exception as exc:  # pragma: no cover - full environment only
+        raise RuntimeError(
+            "Butuh paket datasets untuk --source hf: pip install -r ml/requirements-ml.txt"
+        ) from exc
+    dataset = load_dataset("pietrolesci/pubmed-20k-rct")
+    label_names = {
+        "background": "BACKGROUND",
+        "conclusions": "CONCLUSIONS",
+        "methods": "METHODS",
+        "objective": "OBJECTIVE",
+        "results": "RESULTS",
+    }
+
+    def parse(split_name: str) -> DatasetSplit:
+        split = dataset[split_name]
+        sentences: list[str] = []
+        labels: list[int] = []
+        paper_ids: list[str] = []
+        feature_names = getattr(split.features.get("labels"), "names", None)
+        for row_index, row in enumerate(split):
+            raw_label = row["labels"]
+            if isinstance(raw_label, int) and feature_names:
+                raw_label = feature_names[raw_label]
+            role = label_names.get(str(raw_label).strip().lower())
+            if role is None or not row.get("text"):
+                continue
+            paper_id = str(row.get("abstract_id") or row.get("uid") or row_index)
+            sentences.append(str(row["text"]).strip())
+            labels.append(ROLE_INDEX[role])
+            paper_ids.append(paper_id)
+        return DatasetSplit(sentences=sentences, labels=labels, paper_ids=paper_ids)
+
+    bundle = DatasetBundle(
+        name="pubmed",
+        train=parse("train"),
+        dev=parse("validation"),
+        test=parse("test"),
+        source="pietrolesci/pubmed-20k-rct (Hugging Face)",
+        notes="Document groups use abstract_id; labels mapped by class name.",
+    )
+    return _maybe_limit(bundle, limit, seed)
+
+
 # ---------------------------------------------------------------------------
 # Synthetic smoke data
 # ---------------------------------------------------------------------------
@@ -314,6 +368,65 @@ _SYNTHETIC_TEMPLATES = {
     ],
 }
 
+_SYNTHETIC_ID = {
+    "BACKGROUND": [
+        "Penelitian sebelumnya menunjukkan bahwa {topic} berhubungan dengan {outcome} pada {population}.",
+        "Belum banyak diketahui beban {topic} pada {population} di Indonesia.",
+        "Prevalensi {topic} meningkat dalam beberapa tahun terakhir dan {outcome} menjadi masalah kesehatan masyarakat.",
+        "{topic} merupakan masalah umum pada {population}, tetapi bukti dari Indonesia masih terbatas.",
+        "Meskipun penelitian terdahulu telah mengkaji {topic}, hubungannya dengan {outcome} masih belum jelas.",
+        "Dalam beberapa tahun terakhir, beban {topic} meningkat dan {outcome} belum banyak diteliti.",
+        "Literatur menunjukkan bahwa {topic} dapat memengaruhi {outcome}, namun temuan masih tidak konsisten.",
+        "Organisasi Kesehatan Dunia menetapkan {topic} sebagai determinan penting bagi {outcome}.",
+    ],
+    "OBJECTIVE": [
+        "Penelitian ini bertujuan menganalisis hubungan antara {topic} dan {outcome} pada {population}.",
+        "Tujuan penelitian ini adalah mengevaluasi pengaruh {intervention} terhadap {outcome}.",
+        "Penelitian ini bertujuan mengetahui apakah {topic} memprediksi {outcome} pada {population}.",
+        "Tujuan penelitian adalah menilai dampak {intervention} terhadap {topic}.",
+        "Penelitian ini bertujuan mengidentifikasi faktor yang berhubungan dengan {outcome} pada {population}.",
+        "Kami bertujuan membandingkan {intervention} dengan perawatan biasa untuk meningkatkan {outcome}.",
+        "Penelitian ini dirancang untuk menguji hubungan antara {topic} dan {outcome}.",
+        "Tujuan khusus penelitian ini adalah mengeksplorasi pengalaman {population} terkait {topic}.",
+    ],
+    "METHODS": [
+        "Penelitian ini menggunakan desain potong lintang dengan {number} {population} sebagai sampel.",
+        "Responden dipilih secara acak ke kelompok {intervention} atau kontrol selama {duration}.",
+        "Data dikumpulkan melalui wawancara terstruktur dan dianalisis dengan regresi multivariabel.",
+        "Kami merekrut {number} responden dari {context} menggunakan teknik stratified random sampling.",
+        "Penelitian menggunakan desain mixed methods yang menggabungkan kuesioner dan diskusi kelompok.",
+        "Variabel hasil meliputi {outcome}, kepatuhan, dan kejadian efek samping.",
+        "Kriteria inklusi adalah {population} berusia 18 sampai 25 tahun yang memberikan informed consent.",
+        "Kami menggunakan Pittsburgh Sleep Quality Index dan kuesioner demografi untuk mengumpulkan data.",
+        "Analisis statistik dilakukan dengan uji chi-square dan model regresi logistik.",
+        "Intervensi diberikan selama {duration} dan kepatuhan diukur setiap minggu.",
+    ],
+    "RESULTS": [
+        "Hasil penelitian menunjukkan bahwa {number} persen responden mengalami {outcome} pada awal penelitian.",
+        "Kami menemukan hubungan signifikan antara {topic} dan {outcome} (p < 0,001).",
+        "Kelompok intervensi memiliki skor {outcome} yang lebih tinggi secara signifikan dibandingkan kontrol.",
+        "Rerata skor {outcome} adalah 5,8 poin lebih rendah pada kelompok intervensi (95% CI 2,1 sampai 8,4).",
+        "Tidak terdapat perbedaan signifikan kejadian efek samping antara kedua kelompok.",
+        "Responden dengan {topic} tinggi memiliki peluang 2,4 kali lebih besar mengalami {outcome}.",
+        "Hasil menunjukkan bahwa {number} dari {number} responden menyelesaikan masa tindak lanjut.",
+        "Mayoritas responden melaporkan perbaikan {outcome} setelah {duration}.",
+        "Analisis multivariabel menunjukkan bahwa {topic} tetap berhubungan dengan {outcome}.",
+        "Prevalensi {outcome} lebih tinggi pada {population} dengan skor {topic} tinggi.",
+    ],
+    "CONCLUSIONS": [
+        "Kesimpulan: {topic} berhubungan signifikan dengan {outcome} pada {population}.",
+        "Temuan ini menunjukkan bahwa {intervention} perlu diintegrasikan ke program kesehatan kampus.",
+        "Penelitian ini menunjukkan bahwa skrining dini {topic} dapat meningkatkan {outcome}.",
+        "Kami menyarankan universitas menyediakan {intervention} dan pelatihan manajemen stres.",
+        "Penelitian selanjutnya perlu menggunakan desain longitudinal untuk menilai hubungan sebab akibat.",
+        "Secara keseluruhan, hasil mendukung peran {intervention} dalam meningkatkan {outcome}.",
+        "Keterbatasan penelitian ini adalah data yang dilaporkan sendiri dan masa tindak lanjut yang singkat.",
+        "Studi lanjutan diperlukan untuk mengonfirmasi temuan pada populasi yang lebih besar dan beragam.",
+        "Sebagai ringkasan, intervensi aman dan efektif, tetapi uji coba yang lebih panjang diperlukan.",
+        "Temuan ini memiliki implikasi penting bagi kebijakan dan praktik terkait {topic}.",
+    ],
+}
+
 _FILLERS = {
     "topic": ["academic stress", "sleep quality", "physical activity", "screen time", "nutrition literacy", "burnout"],
     "outcome": ["poor sleep quality", "mental health", "academic performance", "quality of life", "treatment adherence"],
@@ -325,8 +438,9 @@ _FILLERS = {
 }
 
 
-def _synthetic_sentence(rng: random.Random, role: str) -> str:
-    template = rng.choice(_SYNTHETIC_TEMPLATES[role])
+def _synthetic_sentence(rng: random.Random, role: str, language: str = "en") -> str:
+    templates = _SYNTHETIC_ID if language == "id" else _SYNTHETIC_TEMPLATES
+    template = rng.choice(templates[role])
     values = {key: rng.choice(options) for key, options in _FILLERS.items()}
     return template.format(**values)
 
@@ -346,9 +460,11 @@ def load_synthetic(
         paper_ids: list[str] = []
         for index in range(size):
             role = ROLES[index % len(ROLES)]
-            sentences.append(_synthetic_sentence(rng, role))
+            document_index = index // 5
+            language = "id" if document_index % 2 == 1 else "en"
+            sentences.append(_synthetic_sentence(rng, role, language))
             labels.append(ROLE_INDEX[role])
-            paper_ids.append(f"synthetic-{split_name}-{index // 5}")
+            paper_ids.append(f"synthetic-{split_name}-{document_index}-{language}")
         splits[split_name] = DatasetSplit(sentences, labels, paper_ids)
     bundle = DatasetBundle(
         name="synthetic",
@@ -371,12 +487,18 @@ def load_bundle(
     download: bool = True,
     limit: int | None = None,
     seed: int = 42,
+    source: str = "github",
 ) -> DatasetBundle:
     path = Path(data_dir)
     name = name.lower()
     if name == "synthetic":
         return load_synthetic(path, limit=limit, seed=seed)
     if name == "pubmed":
+        if source == "hf":
+            try:
+                return load_pubmed_hf(limit=limit, seed=seed)
+            except Exception as exc:
+                print(f"[data] Hugging Face PubMed load failed ({exc}); falling back to GitHub raw dataset.")
         return load_pubmed(path, download=download, limit=limit, seed=seed)
     if name in {"csabstruct", "csabstrcut"}:
         return load_csabstruct(path, download=download, limit=limit, seed=seed)

@@ -420,6 +420,9 @@ class InferenceEngine:
 
         return {
             "filename": parsed.filename,
+            "title": parsed.title,
+            "authors": parsed.authors,
+            "year": parsed.year,
             "language": parsed.language,
             "language_label": "Indonesia" if parsed.language == "id" else "English",
             "language_confidence": round(parsed.language_confidence, 4),

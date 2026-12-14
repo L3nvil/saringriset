@@ -28,7 +28,7 @@ ROLE_COLUMNS = [
     ("OBJECTIVE", "Tujuan\n(OBJECTIVE)"),
     ("METHODS", "Metode\n(METHODS)"),
     ("RESULTS", "Hasil\n(RESULTS)"),
-    ("CONCLUSIONS", "Kesimpulan\n(CONCLUSIONS)"),
+    ("CONCLUSIONS", "Kesimpulan & Gap\n(CONCLUSIONS)"),
 ]
 
 _GREEN = "0F5132"
@@ -64,15 +64,32 @@ def _cell_line(cell: dict[str, Any]) -> str:
     confidence_text = ""
     if isinstance(confidence, (int, float)):
         confidence_text = f" · {round(float(confidence) * 100)}%"
-    return f"• “{sentence}” [p. {page}]{confidence_text}"
+    return f"• “{sentence}” [Hal. {page}]{confidence_text}"
 
 
 def _paper_label(paper: dict[str, Any]) -> str:
     filename = _formula_safe(_clean_text(paper.get("filename", "paper.pdf"), 300))
+    title = _formula_safe(_clean_text(paper.get("title") or filename, 350))
+    authors = _formula_safe(_clean_text(paper.get("authors") or "Penulis tidak terdeteksi", 300))
+    year = _formula_safe(_clean_text(paper.get("year") or "Tahun tidak terdeteksi", 8))
     pages = paper.get("page_count", "?")
-    language = paper.get("language", "en")
-    language_label = "Indonesia" if language == "id" else "English"
-    return f"{filename}\n{pages} hlm · {language_label}"
+    return f"{title}\n{authors} ({year})\n{filename} · {pages} hlm"
+
+
+def _language_label(paper: dict[str, Any]) -> str:
+    return "Indonesia" if paper.get("language") == "id" else "English"
+
+
+def _page_anchors(paper: dict[str, Any]) -> str:
+    pages: set[int] = set()
+    for role, _ in ROLE_COLUMNS:
+        for cell in _paper_cells(paper, role):
+            page = cell.get("page")
+            if isinstance(page, int) and page > 0:
+                pages.add(page)
+    if not pages:
+        return "—"
+    return ", ".join(f"Hal. {page}" for page in sorted(pages))
 
 
 def _worksheet_cell_text(paper: dict[str, Any], role: str) -> str:
@@ -88,7 +105,7 @@ def build_xlsx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
     sheet.freeze_panes = "C5"
     sheet.sheet_view.showGridLines = False
 
-    headers = ["No", "Paper / File"] + [label for _, label in ROLE_COLUMNS]
+    headers = ["No", "Judul & Penulis/Tahun", "Bahasa"] + [label for _, label in ROLE_COLUMNS] + ["Page Anchors"]
     total_columns = len(headers)
 
     sheet.merge_cells(start_row=1, start_column=1, end_row=1, end_column=total_columns)
@@ -141,10 +158,16 @@ def build_xlsx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
         paper_cell.font = Font(name="Calibri", size=9, bold=True, color="1E293B")
         paper_cell.alignment = Alignment(wrap_text=True, vertical="top")
 
-        for offset, (role, _) in enumerate(ROLE_COLUMNS, start=3):
+        language_cell = sheet.cell(row=row, column=3, value=_language_label(paper))
+        language_cell.font = Font(name="Calibri", size=9, color="1F2937")
+        language_cell.alignment = Alignment(wrap_text=True, vertical="top")
+        for offset, (role, _) in enumerate(ROLE_COLUMNS, start=4):
             cell = sheet.cell(row=row, column=offset, value=_worksheet_cell_text(paper, role))
             cell.font = Font(name="Calibri", size=9, color="1F2937")
             cell.alignment = Alignment(wrap_text=True, vertical="top")
+        anchors_cell = sheet.cell(row=row, column=9, value=_page_anchors(paper))
+        anchors_cell.font = Font(name="Calibri", size=8, color="2E634F")
+        anchors_cell.alignment = Alignment(wrap_text=True, vertical="top")
         for column in range(1, total_columns + 1):
             sheet.cell(row=row, column=column).border = Border(
                 left=_BORDER, right=_BORDER, top=_BORDER, bottom=_BORDER
@@ -153,7 +176,7 @@ def build_xlsx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
                 sheet.cell(row=row, column=column).fill = PatternFill("solid", fgColor=_SOFT)
         sheet.row_dimensions[row].height = 108
 
-    widths = {1: 5, 2: 27, 3: 43, 4: 43, 5: 43, 6: 43, 7: 43}
+    widths = {1: 5, 2: 34, 3: 10, 4: 40, 5: 40, 6: 40, 7: 40, 8: 40, 9: 17}
     for column, width in widths.items():
         sheet.column_dimensions[get_column_letter(column)].width = width
 
@@ -311,12 +334,12 @@ def build_docx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
     meta_run.font.size = Pt(8)
     meta_run.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
 
-    table = document.add_table(rows=1, cols=7)
+    table = document.add_table(rows=1, cols=9)
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
-    headers = ["No", "Paper / File"] + [label.split("\n")[0] for _, label in ROLE_COLUMNS]
-    widths = [1.0, 3.2, 4.5, 4.5, 4.5, 4.5, 4.5]
+    headers = ["No", "Judul & Penulis/Tahun", "Bahasa"] + [label.split("\n")[0] for _, label in ROLE_COLUMNS] + ["Page Anchors"]
+    widths = [0.9, 3.9, 1.3, 3.6, 3.6, 3.6, 3.6, 3.6, 2.5]
     header_cells = table.rows[0].cells
     for index, text in enumerate(headers):
         header_cells[index].text = ""
@@ -340,16 +363,25 @@ def build_docx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
         cells[0].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
 
         cells[1].text = ""
-        filename_run = cells[1].paragraphs[0].add_run(_clean_text(paper.get("filename", "paper.pdf"), 300))
-        filename_run.bold = True
-        filename_run.font.size = Pt(7.5)
-        page_run = cells[1].paragraphs[0].add_run(
-            f"\n{paper.get('page_count', '?')} hlm · {'Indonesia' if paper.get('language') == 'id' else 'English'}"
+        title_run = cells[1].paragraphs[0].add_run(
+            _clean_text(paper.get("title") or paper.get("filename", "paper.pdf"), 350)
         )
-        page_run.font.size = Pt(7)
-        page_run.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+        title_run.bold = True
+        title_run.font.size = Pt(7.5)
+        meta_run = cells[1].paragraphs[0].add_run(
+            f"\n{_clean_text(paper.get('authors') or 'Penulis tidak terdeteksi', 300)} "
+            f"({_clean_text(paper.get('year') or '—', 8)})\n"
+            f"{_clean_text(paper.get('filename', 'paper.pdf'), 300)} · {paper.get('page_count', '?')} hlm"
+        )
+        meta_run.font.size = Pt(7)
+        meta_run.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
 
-        for offset, (role, _) in enumerate(ROLE_COLUMNS, start=2):
+        cells[2].text = ""
+        language_run = cells[2].paragraphs[0].add_run(_language_label(paper))
+        language_run.font.size = Pt(7)
+        language_run.font.color.rgb = RGBColor(0x47, 0x55, 0x69)
+
+        for offset, (role, _) in enumerate(ROLE_COLUMNS, start=3):
             _set_cell_width(cells[offset], widths[offset])
             cells[offset].text = ""
             paragraph = cells[offset].paragraphs[0]
@@ -367,11 +399,17 @@ def build_docx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
                 sentence_run = paragraph.add_run(_clean_text(item.get("text", ""), 2200))
                 sentence_run.font.size = Pt(7.5)
                 close_run = paragraph.add_run(
-                    f"” [p. {item.get('page', '?')}] · {round(float(item.get('confidence', 0)) * 100)}%"
+                    f"” [Hal. {item.get('page', '?')}] · {round(float(item.get('confidence', 0)) * 100)}%"
                 )
                 close_run.font.size = Pt(6.5)
                 close_run.font.color.rgb = RGBColor(0x0F, 0x51, 0x32)
                 close_run.bold = True
+
+        _set_cell_width(cells[8], widths[8])
+        cells[8].text = ""
+        anchors_run = cells[8].paragraphs[0].add_run(_page_anchors(paper))
+        anchors_run.font.size = Pt(7)
+        anchors_run.font.color.rgb = RGBColor(0x0F, 0x51, 0x32)
 
     note = document.add_paragraph()
     note_run = note.add_run(

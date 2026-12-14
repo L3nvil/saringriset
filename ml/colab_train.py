@@ -149,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
     command = [
         sys.executable,
         str(workspace / "ml" / "train_benchmark.py"),
+        "--mode",
+        "full",
         "--dataset",
         args.dataset,
         "--models",

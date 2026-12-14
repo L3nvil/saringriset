@@ -235,7 +235,7 @@ def create_sample_pdf(path: str | Path, indonesian: bool = False, with_reference
     document.set_metadata(
         {
             "title": paper["title"],
-            "author": "SaringRiset AI test fixture",
+            "author": paper["authors"].splitlines()[0],
             "subject": "Deterministic sample for PDF pipeline tests",
         }
     )

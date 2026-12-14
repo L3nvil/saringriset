@@ -100,12 +100,13 @@ class Settings:
     free_pdf_limit: int = field(default_factory=lambda: _env_int("FREE_PDF_LIMIT", 2, 0))
 
     # Uploads --------------------------------------------------------------
-    max_pdf_mb: int = field(default_factory=lambda: _env_int("MAX_PDF_MB", 20, 1))
+    max_pdf_mb: int = field(default_factory=lambda: _env_int("MAX_PDF_MB", 15, 1))
     max_batch_files: int = field(default_factory=lambda: _env_int("MAX_BATCH_FILES", 10, 1))
     max_pages: int = field(default_factory=lambda: _env_int("MAX_PAGES", 80, 1))
     top_sentences_per_role: int = field(
         default_factory=lambda: _env_int("TOP_SENTENCES_PER_ROLE", 2, 1)
     )
+    data_ttl_hours: int = field(default_factory=lambda: _env_int("DATA_TTL_HOURS", 24, 1))
 
     # Inference ------------------------------------------------------------
     inference_tier: str = field(

@@ -7,7 +7,8 @@ NPM ?= npm
 COMPOSE ?= docker compose
 
 .PHONY: help install venv frontend-install dev dev-backend dev-frontend test test-backend \
-	smoke-ml benchmark-full benchmark-pubmed benchmark-csabstruct export-onnx \
+	smoke-ml benchmark-full benchmark-pubmed benchmark-csabstruct benchmark-csabstruct-doc \
+	benchmark-csabstruct-ensemble export-onnx \
 	build up down logs ps clean
 
 help: ## Show available commands
@@ -43,21 +44,23 @@ test-backend: ## Run pytest (parser, inference, API, exports, credits, privacy)
 test-ml: ## Run ML pipeline unit tests if present
 	$(PYTHON) -m pytest ml/tests -q
 
-smoke-ml: ## Fast synthetic benchmark (TF-IDF models, no GPU/download)
-	$(PYTHON) ml/train_benchmark.py --dataset synthetic --models tfidf-svm,tfidf-rf --smoke \
-		--artifacts-dir /tmp/saringriset-smoke-artifacts --reset-metrics
+smoke-ml: ## Fast synthetic EN+ID benchmark (<30s, TF-IDF models, no GPU/download)
+	$(PYTHON) ml/train_benchmark.py --mode smoke
 
 benchmark-pubmed: ## PubMed CPU benchmark (TF-IDF + SVM/RandomForest)
-	$(PYTHON) ml/train_benchmark.py --dataset pubmed --models tfidf-svm,tfidf-rf
+	$(PYTHON) ml/train_benchmark.py --mode full --dataset pubmed --models tfidf-svm,tfidf-rf --source github
 
 benchmark-csabstruct: ## CSAbstruct CPU benchmark (TF-IDF + SVM/RandomForest)
-	$(PYTHON) ml/train_benchmark.py --dataset csabstruct --models tfidf-svm,tfidf-rf
+	$(PYTHON) ml/train_benchmark.py --mode full --dataset csabstruct --models tfidf-svm,tfidf-rf
 
 benchmark-csabstruct-doc: ## Best CSAbstruct model: document-level SciBERT (GPU)
-	$(PYTHON) ml/train_benchmark.py --dataset csabstruct --models scibert-doc --epochs 6 --batch-size 8 --max-length 512
+	$(PYTHON) ml/train_benchmark.py --mode full --dataset csabstruct --models scibert-doc --epochs 6 --batch-size 8 --max-length 512
+
+benchmark-csabstruct-ensemble: ## CSAbstruct ensemble + transition-constrained decoding
+	$(PYTHON) ml/ensemble_csabstruct.py --artifacts-dir ml/artifacts --data-dir ml/data
 
 benchmark-full: ## Benchmark all models on both datasets (SciBERT needs GPU)
-	$(PYTHON) ml/train_benchmark.py --dataset both --models tfidf-svm,tfidf-rf,scibert
+	$(PYTHON) ml/train_benchmark.py --mode full --dataset both --models tfidf-svm,tfidf-rf,scibert
 
 export-onnx: ## Export the best SciBERT checkpoint to INT8 ONNX
 	$(PYTHON) ml/export_onnx.py

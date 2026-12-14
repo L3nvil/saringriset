@@ -3,7 +3,7 @@ export const ROLES = [
   { key: "OBJECTIVE", label: "Tujuan", short: "Tujuan", hint: "Aim, purpose, pertanyaan penelitian" },
   { key: "METHODS", label: "Metode", short: "Metode", hint: "Desain, sampel, instrumen, analisis" },
   { key: "RESULTS", label: "Hasil", short: "Hasil", hint: "Temuan, angka, uji statistik" },
-  { key: "CONCLUSIONS", label: "Kesimpulan", short: "Kesimpulan", hint: "Implikasi, saran, keterbatasan" },
+  { key: "CONCLUSIONS", label: "Kesimpulan & Gap", short: "Kesimpulan", hint: "Implikasi, saran, keterbatasan" },
 ] as const;
 
 export type RoleKey = (typeof ROLES)[number]["key"];
@@ -17,6 +17,9 @@ export interface MatrixCell {
 
 export interface MatrixPaper {
   filename: string;
+  title?: string;
+  authors?: string;
+  year?: string;
   page_count: number;
   language: string;
   language_label?: string;
@@ -253,7 +256,7 @@ export function deleteMyData(): Promise<{
   message: string;
   notice: string;
 }> {
-  return api("/api/privacy/delete", { method: "POST" });
+  return api("/api/session/data", { method: "DELETE" });
 }
 
 function filenameFromDisposition(header: string | null, fallback: string): string {
@@ -302,6 +305,19 @@ export function adminLogin(password: string): Promise<{
     method: "POST",
     body: JSON.stringify({ password }),
   });
+}
+
+export async function downloadAdminLogs(token: string): Promise<void> {
+  const response = await rawRequest("/api/admin/logs.csv", { adminToken: token });
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "saringriset_usage_logs.csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 export function adminStats(token: string): Promise<AdminStats> {

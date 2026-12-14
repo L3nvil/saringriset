@@ -61,6 +61,12 @@ def test_parser_returns_page_anchored_verbatim_sentences(parsed_sample):
     assert parsed_sample.sentences[0].text.startswith("Background:")
 
 
+def test_parser_extracts_title_authors_and_year(parsed_sample):
+    assert "Academic Stress" in parsed_sample.title
+    assert "Rina Pratama" in parsed_sample.authors
+    assert parsed_sample.year == "2025"
+
+
 def test_reference_section_is_ignored(sample_pdf_with_references):
     parsed = parse_pdf_bytes(sample_pdf_with_references.read_bytes(), "with-refs.pdf")
     assert parsed.page_count == 3
@@ -192,6 +198,9 @@ def test_analyze_batch_extractive_with_free_quota(client, sample_pdf, indonesian
     assert payload["job_id"]
 
     for paper, path in zip(payload["papers"], [sample_pdf, indonesian_pdf]):
+        assert paper["title"]
+        assert paper["authors"]
+        assert paper["year"] == "2025"
         parsed = parse_pdf_bytes(path.read_bytes(), path.name)
         for role in ROLES:
             assert paper["roles"][role], f"{paper['filename']} missing {role}"
@@ -280,7 +289,11 @@ def test_xlsx_and_docx_exports_contain_verbatim_sentences(client, sample_pdf):
         if cell.value
     )
     assert "Previous studies have shown" in matrix_values
-    assert "[p. 1]" in matrix_values
+    assert "[Hal. 1]" in matrix_values
+    assert "Judul & Penulis/Tahun" in matrix_values
+    assert "Bahasa" in matrix_values
+    assert "Page Anchors" in matrix_values
+    assert "Academic Stress" in matrix_values
     assert workbook["Audit Trail"].max_row > 1
 
     docx = client.post(
@@ -296,7 +309,7 @@ def test_xlsx_and_docx_exports_contain_verbatim_sentences(client, sample_pdf):
         cell.text for table in document.tables for row in table.rows for cell in row.cells
     )
     assert "Previous studies have shown" in docx_text
-    assert "[p. 1]" in docx_text
+    assert "[Hal. 1]" in docx_text
     assert "Audit Trail" in docx_text
 
     job_xlsx = client.get(
@@ -304,6 +317,13 @@ def test_xlsx_and_docx_exports_contain_verbatim_sentences(client, sample_pdf):
     )
     assert job_xlsx.status_code == 200
     assert "SaringRiset_Literature_Matrix" in job_xlsx.headers["content-disposition"]
+
+    job_query = client.get(
+        f"/api/jobs/{payload['job_id']}/export?format=xlsx",
+        headers=session_headers(session_id),
+    )
+    assert job_query.status_code == 200
+    assert job_query.content[:2] == b"PK"
 
 
 def test_export_rejects_empty_matrix(client):
@@ -412,6 +432,21 @@ def test_admin_revenue_endpoint(client):
     assert response.json()["revenue_idr"] >= 0
 
 
+def test_admin_password_header_and_anonymized_csv(client):
+    headers = {"X-Admin-Password": "test-admin-password"}
+    stats = client.get("/api/admin/stats", headers=headers)
+    assert stats.status_code == 200
+    codes = client.get("/api/admin/codes", headers=headers)
+    assert codes.status_code == 200
+    csv_response = client.get("/api/admin/logs.csv", headers=headers)
+    assert csv_response.status_code == 200
+    assert "text/csv" in csv_response.headers["content-type"]
+    assert "created_at,event,session_hash,job_id,meta_json" in csv_response.text
+    assert "sample.pdf" not in csv_response.text
+    wrong = client.get("/api/admin/stats", headers={"X-Admin-Password": "wrong"})
+    assert wrong.status_code == 401
+
+
 # ---------------------------------------------------------------------------
 # Privacy / UU PDP
 # ---------------------------------------------------------------------------
@@ -444,6 +479,32 @@ def test_privacy_delete_accepts_delete_verb(client, sample_pdf):
     response = client.delete("/api/privacy/delete", headers=session_headers(session_id))
     assert response.status_code == 200
     assert response.json()["deleted"] is True
+
+
+def test_jobs_expire_after_ttl(client, sample_pdf):
+    from datetime import datetime, timedelta, timezone
+
+    session_id = _new_session()
+    analysis = upload_files(client, [sample_pdf], session_id).json()
+    old = (datetime.now(timezone.utc) - timedelta(hours=25)).replace(microsecond=0).isoformat()
+    with database.get_conn() as conn:
+        conn.execute("UPDATE jobs SET created_at = ? WHERE id = ?", (old, analysis["job_id"]))
+    purged = database.purge_expired_jobs(24)
+    assert purged >= 1
+    assert client.get(
+        f"/api/jobs/{analysis['job_id']}", headers=session_headers(session_id)
+    ).status_code == 404
+
+
+def test_session_data_delete_alias(client, sample_pdf):
+    session_id = _new_session()
+    analysis = upload_files(client, [sample_pdf], session_id).json()
+    response = client.delete("/api/session/data", headers=session_headers(session_id))
+    assert response.status_code == 200
+    assert response.json()["deleted"] is True
+    assert client.get(
+        f"/api/jobs/{analysis['job_id']}", headers=session_headers(session_id)
+    ).status_code == 404
 
 
 def test_missing_session_header_is_rejected(client):

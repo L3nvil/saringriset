@@ -71,7 +71,7 @@ function EvidenceCard({ cell, role }: { cell: MatrixCell; role: RoleKey }) {
           className="inline-flex items-center gap-1 rounded-md bg-pine-900/[0.06] px-2 py-0.5 font-mono text-[10px] font-bold text-pine-900"
           title={`Kalimat ditemukan verbatim di halaman ${cell.page} PDF`}
         >
-          [p. {cell.page}]
+          [Hal. {cell.page}]
         </span>
         <ConfidenceBadge value={cell.confidence} />
       </div>
@@ -113,10 +113,7 @@ function EmptyCell() {
 function PaperMeta({ paper }: { paper: MatrixPaper }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="pill">
-        {paper.page_count} hlm
-      </span>
-      <span className="pill">{paper.language === "id" ? "🇮🇩 Indonesia" : "🇬🇧 English"}</span>
+      <span className="pill">{paper.page_count} hlm</span>
       {paper.sentence_count ? <span className="pill">{paper.sentence_count} kalimat</span> : null}
       {paper.engine ? (
         <span className="pill max-w-[180px] truncate" title={paper.engine}>
@@ -124,6 +121,33 @@ function PaperMeta({ paper }: { paper: MatrixPaper }) {
         </span>
       ) : null}
     </div>
+  );
+}
+
+function pageAnchors(paper: MatrixPaper): string {
+  const pages = new Set<number>();
+  for (const role of ROLES) {
+    for (const cell of paper.roles[role.key] ?? []) pages.add(cell.page);
+  }
+  return pages.size ? Array.from(pages).sort((a, b) => a - b).map((page) => `p. ${page}`).join(", ") : "—";
+}
+
+function PaperHeader({ paper }: { paper: MatrixPaper }) {
+  return (
+    <>
+      <p className="break-words font-display text-[14px] font-bold leading-snug text-pine-950">
+        {paper.title || paper.filename}
+      </p>
+      <p className="mt-1 break-words text-[10.5px] leading-relaxed text-pine-900/55">
+        {paper.authors || "Penulis tidak terdeteksi"} ({paper.year || "tahun —"})
+      </p>
+      <p className="mt-1 break-all font-mono text-[9px] text-pine-900/35">
+        {paper.filename}
+      </p>
+      <div className="mt-2">
+        <PaperMeta paper={paper} />
+      </div>
+    </>
   );
 }
 
@@ -201,20 +225,23 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
 
         {/* Desktop / tablet matrix */}
         <div className="hidden overflow-x-auto scrollbar-thin lg:block">
-          <table className="w-full min-w-[1480px] border-collapse text-left align-top">
+          <table className="w-full min-w-[1740px] border-collapse text-left align-top">
             <thead>
               <tr className="bg-pine-950 text-white">
                 <th
                   scope="col"
-                  className="sticky left-0 z-20 w-[230px] min-w-[230px] border-r border-white/10 bg-pine-950 px-4 py-3 text-[10px] font-extrabold uppercase tracking-[0.14em]"
+                  className="sticky left-0 z-20 w-[270px] min-w-[270px] border-r border-white/10 bg-pine-950 px-4 py-3 text-[10px] font-extrabold uppercase tracking-[0.14em]"
                 >
-                  Paper / File
+                  Judul &amp; Penulis/Tahun
+                </th>
+                <th scope="col" className="w-[90px] min-w-[90px] border-r border-white/10 px-3 py-3 text-[10px] font-extrabold uppercase tracking-[0.12em]">
+                  Bahasa
                 </th>
                 {ROLES.map((role) => (
                   <th
                     key={role.key}
                     scope="col"
-                    className="min-w-[240px] border-r border-white/10 px-4 py-3 align-top last:border-r-0"
+                    className="min-w-[235px] border-r border-white/10 px-4 py-3 align-top"
                   >
                     <span className="block text-[11px] font-extrabold uppercase tracking-[0.12em]">
                       {role.label}
@@ -224,6 +251,9 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
                     </span>
                   </th>
                 ))}
+                <th scope="col" className="w-[105px] min-w-[105px] px-3 py-3 text-[10px] font-extrabold uppercase tracking-[0.12em]">
+                  Page Anchors
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -234,14 +264,9 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
                 >
                   <th
                     scope="row"
-                    className="sticky left-0 z-10 w-[230px] min-w-[230px] border-r border-pine-900/10 bg-white px-4 py-4 align-top font-normal"
+                    className="sticky left-0 z-10 w-[270px] min-w-[270px] border-r border-pine-900/10 bg-white px-4 py-4 align-top font-normal"
                   >
-                    <p className="break-words text-[13px] font-extrabold leading-snug text-pine-950">
-                      {paper.filename}
-                    </p>
-                    <div className="mt-2">
-                      <PaperMeta paper={paper} />
-                    </div>
+                    <PaperHeader paper={paper} />
                     {paper.warnings?.map((warning) => (
                       <p
                         key={warning}
@@ -251,6 +276,11 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
                       </p>
                     ))}
                   </th>
+                  <td className="w-[90px] min-w-[90px] border-r border-pine-900/10 px-3 py-4 align-top">
+                    <span className="pill">
+                      {paper.language === "id" ? "🇮🇩 ID" : "🇬🇧 EN"}
+                    </span>
+                  </td>
                   {ROLES.map((role) => {
                     const cells = paper.roles[role.key] ?? [];
                     return (
@@ -274,6 +304,11 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
                       </td>
                     );
                   })}
+                  <td className="w-[105px] min-w-[105px] px-3 py-4 align-top">
+                    <span className="font-mono text-[10px] leading-relaxed text-pine-800">
+                      {pageAnchors(paper)}
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -287,10 +322,19 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
               key={`${paper.filename}-mobile-${index}`}
               className="rounded-2xl border border-pine-900/10 bg-white p-4"
             >
-              <h3 className="break-words text-sm font-extrabold text-pine-950">{paper.filename}</h3>
+              <h3 className="break-words font-display text-base font-bold text-pine-950">
+                {paper.title || paper.filename}
+              </h3>
+              <p className="mt-1 break-words text-[11px] text-pine-900/55">
+                {paper.authors || "Penulis tidak terdeteksi"} ({paper.year || "tahun —"})
+              </p>
+              <p className="mt-1 break-all font-mono text-[9px] text-pine-900/35">{paper.filename}</p>
               <div className="mt-2">
                 <PaperMeta paper={paper} />
               </div>
+              <p className="mt-2 rounded-lg bg-pine-50 px-2 py-1 font-mono text-[10px] text-pine-800">
+                Anchors: {pageAnchors(paper)}
+              </p>
               <div className="mt-4 space-y-4">
                 {ROLES.map((role) => {
                   const cells = paper.roles[role.key] ?? [];
@@ -326,7 +370,7 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
         <div className="flex flex-col justify-between gap-3 border-t border-pine-900/10 bg-pine-50/60 px-4 py-3 sm:flex-row sm:items-center">
           <p className="text-[11px] leading-relaxed text-pine-900/60">
             <strong className="font-bold text-pine-900">Cara verifikasi:</strong> buka PDF pada halaman{" "}
-            <span className="font-mono font-bold">[p. X]</span>, lalu cari kalimat di dalam tanda kutip.
+            <span className="font-mono font-bold">[Hal. X]</span>, lalu cari kalimat di dalam tanda kutip.
             Skor adalah keyakinan model, bukan jaminan kebenaran klaim.
           </p>
           <div className="flex shrink-0 items-center gap-3 text-[10px] font-bold text-pine-900/55">

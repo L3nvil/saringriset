@@ -19,7 +19,7 @@ from data_loader import (  # noqa: E402
 from train_benchmark import compute_metrics, parse_args, train_tfidf  # noqa: E402
 
 
-def test_synthetic_bundle_is_balanced_and_deterministic():
+def test_synthetic_bundle_is_balanced_deterministic_and_doc_disjoint():
     first = load_synthetic(sizes=(100, 20, 20), seed=7)
     second = load_synthetic(sizes=(100, 20, 20), seed=7)
     assert first.train.sentences == second.train.sentences
@@ -27,6 +27,15 @@ def test_synthetic_bundle_is_balanced_and_deterministic():
     assert set(counts) == {"BACKGROUND", "OBJECTIVE", "METHODS", "RESULTS", "CONCLUSIONS"}
     assert len(set(counts.values())) == 1
     assert len(first.train) == 100
+    train_ids = set(first.train.paper_ids)
+    dev_ids = set(first.dev.paper_ids)
+    test_ids = set(first.test.paper_ids)
+    assert train_ids.isdisjoint(dev_ids)
+    assert train_ids.isdisjoint(test_ids)
+    assert dev_ids.isdisjoint(test_ids)
+    # Documents alternate between English and Indonesian and contain all five roles.
+    assert any("id" in doc_id for doc_id in train_ids)
+    assert any("en" in doc_id for doc_id in train_ids)
 
 
 def test_pubmed_tab_format_parser(tmp_path):

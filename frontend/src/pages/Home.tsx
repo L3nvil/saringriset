@@ -33,7 +33,7 @@ const DEFAULT_CONFIG: PublicConfig = {
   pack_price_idr: FALLBACK_PACK.price_idr,
   pack_credits: FALLBACK_PACK.credits,
   free_pdf_limit: 2,
-  max_pdf_mb: 20,
+  max_pdf_mb: 15,
   max_batch_files: 10,
 };
 

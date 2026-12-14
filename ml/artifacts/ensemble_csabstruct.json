@@ -1,0 +1,139 @@
+{
+  "generated_at": "2026-12-14T12:53:15+00:00",
+  "dataset": "csabstruct",
+  "components": [
+    "document-scibert",
+    "sentence-scibert",
+    "tfidf-svm"
+  ],
+  "weights": {
+    "doc": 0.3,
+    "sent": 0.1,
+    "tfidf": 0.6
+  },
+  "transition_weight": 0.25,
+  "dev_accuracy": 0.6955,
+  "dev_macro_f1": 0.6473,
+  "test_metrics": {
+    "accuracy": 0.8354,
+    "macro_f1": 0.8047,
+    "weighted_f1": 0.8318,
+    "per_class": {
+      "BACKGROUND": {
+        "precision": 0.8913,
+        "recall": 0.8986,
+        "f1": 0.8949,
+        "support": 493
+      },
+      "OBJECTIVE": {
+        "precision": 0.7545,
+        "recall": 0.5355,
+        "f1": 0.6264,
+        "support": 155
+      },
+      "METHODS": {
+        "precision": 0.8176,
+        "recall": 0.8409,
+        "f1": 0.829,
+        "support": 421
+      },
+      "RESULTS": {
+        "precision": 0.771,
+        "recall": 0.9224,
+        "f1": 0.8399,
+        "support": 219
+      },
+      "CONCLUSIONS": {
+        "precision": 0.9574,
+        "recall": 0.7377,
+        "f1": 0.8333,
+        "support": 61
+      }
+    },
+    "classification_report": {
+      "BACKGROUND": {
+        "precision": 0.8913480885311871,
+        "recall": 0.8985801217038539,
+        "f1-score": 0.8949494949494949,
+        "support": 493.0
+      },
+      "OBJECTIVE": {
+        "precision": 0.7545454545454545,
+        "recall": 0.535483870967742,
+        "f1-score": 0.6264150943396226,
+        "support": 155.0
+      },
+      "METHODS": {
+        "precision": 0.8175519630484989,
+        "recall": 0.8408551068883611,
+        "f1-score": 0.8290398126463701,
+        "support": 421.0
+      },
+      "RESULTS": {
+        "precision": 0.7709923664122137,
+        "recall": 0.9223744292237442,
+        "f1-score": 0.83991683991684,
+        "support": 219.0
+      },
+      "CONCLUSIONS": {
+        "precision": 0.9574468085106383,
+        "recall": 0.7377049180327869,
+        "f1-score": 0.8333333333333334,
+        "support": 61.0
+      },
+      "accuracy": 0.8354336545589326,
+      "macro avg": {
+        "precision": 0.8383769362095984,
+        "recall": 0.7869996893632976,
+        "f1-score": 0.8047309150371321,
+        "support": 1349.0
+      },
+      "weighted avg": {
+        "precision": 0.8360490089749907,
+        "recall": 0.8354336545589326,
+        "f1-score": 0.8318052802312718,
+        "support": 1349.0
+      }
+    },
+    "target_met": false,
+    "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+  },
+  "transition_matrix": [
+    [
+      0.5388,
+      0.1901,
+      0.2124,
+      0.05,
+      0.0087
+    ],
+    [
+      0.0987,
+      0.2107,
+      0.5359,
+      0.1381,
+      0.0166
+    ],
+    [
+      0.0354,
+      0.0401,
+      0.5748,
+      0.3297,
+      0.0201
+    ],
+    [
+      0.024,
+      0.0349,
+      0.1295,
+      0.7171,
+      0.0946
+    ],
+    [
+      0.1402,
+      0.0427,
+      0.122,
+      0.122,
+      0.5732
+    ]
+  ],
+  "note": "Weights and transition strength selected on dev; test evaluated once."
+}

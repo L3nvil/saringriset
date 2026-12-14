@@ -831,8 +831,10 @@ def train_scibert_doc(
 # ---------------------------------------------------------------------------
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Benchmark five-role rhetorical classifiers.")
+    parser.add_argument("--mode", default="smoke", choices=["smoke", "full"], help="smoke = fast synthetic CPU check; full = real datasets")
     parser.add_argument("--dataset", default="pubmed", choices=["synthetic", "pubmed", "csabstruct", "both"])
-    parser.add_argument("--models", default="tfidf-svm,tfidf-rf,scibert")
+    parser.add_argument("--models", default=None, help="Comma-separated: tfidf-svm,tfidf-rf,scibert,scibert-doc")
+    parser.add_argument("--source", default=None, choices=["hf", "github"], help="PubMed source for --mode full (default: hf)")
     parser.add_argument("--data-dir", default=str(DEFAULT_DATA))
     parser.add_argument("--artifacts-dir", default=str(DEFAULT_ARTIFACTS))
     parser.add_argument("--limit", type=int, default=None, help="Max sentences per split (stratified).")
@@ -855,7 +857,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-train-samples", type=int, default=None)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--logging-steps", type=int, default=100)
-    parser.add_argument("--smoke", action="store_true", help="Tiny synthetic run; never use for reported metrics.")
+    parser.add_argument("--smoke", action="store_true", help="Deprecated alias for --mode smoke.")
     parser.add_argument("--no-download", action="store_true")
     parser.add_argument("--reset-metrics", action="store_true")
     return parser.parse_args(argv)
@@ -863,16 +865,28 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    models = [item.strip().lower() for item in args.models.split(",") if item.strip()]
+    mode = "smoke" if args.smoke else args.mode
+    if args.models:
+        models = [item.strip().lower() for item in args.models.split(",") if item.strip()]
+    elif mode == "smoke":
+        models = ["tfidf-svm", "tfidf-rf"]
+    else:
+        models = ["tfidf-svm", "tfidf-rf", "scibert"]
     invalid = [item for item in models if item not in MODEL_CHOICES]
     if invalid:
         print(f"Model tidak dikenal: {invalid}. Pilih {MODEL_CHOICES}.")
         return 2
-    if args.smoke:
+    if mode == "smoke":
         args.limit = args.limit or 300
         args.epochs = min(args.epochs, 1.0)
         args.batch_size = min(args.batch_size, 8)
-        print("[smoke] synthetic data, one epoch. Results are pipeline checks, not benchmark claims.")
+        if any(model.startswith("scibert") for model in models):
+            print("[smoke] Warning: SciBERT in smoke mode will exceed the 30s CPU target.")
+        print("[smoke] synthetic EN+ID documents, one epoch. Pipeline check only, not a benchmark claim.")
+        args.dataset = "synthetic"
+        args.source = "github"
+    else:
+        args.source = args.source or "hf"
 
     artifacts_dir = Path(args.artifacts_dir).resolve()
     data_dir = Path(args.data_dir).resolve()
@@ -880,9 +894,7 @@ def main(argv: list[str] | None = None) -> int:
     metrics_path = artifacts_dir / "metrics.json"
     metrics_payload = load_metrics(metrics_path, reset=args.reset_metrics)
 
-    datasets = ["synthetic"] if args.smoke else []
-    if not datasets:
-        datasets = ["pubmed", "csabstruct"] if args.dataset == "both" else [args.dataset]
+    datasets = ["synthetic"] if mode == "smoke" else (["pubmed", "csabstruct"] if args.dataset == "both" else [args.dataset])
 
     set_seed(args.seed)
     for dataset_name in datasets:
@@ -893,6 +905,7 @@ def main(argv: list[str] | None = None) -> int:
                 download=not args.no_download,
                 limit=args.limit,
                 seed=args.seed,
+                source=args.source,
             )
         except Exception as exc:
             print(f"[data] Gagal memuat {dataset_name}: {exc}")
@@ -911,7 +924,8 @@ def main(argv: list[str] | None = None) -> int:
                 "test_size": len(bundle.test),
                 "environment": environment_info(),
                 "git_commit": git_commit(),
-                "smoke": bool(args.smoke),
+                "mode": mode,
+                "smoke": mode == "smoke",
             }
             try:
                 if model_name == "scibert":
@@ -930,6 +944,11 @@ def main(argv: list[str] | None = None) -> int:
             metrics_payload["runs"].append(run)
             save_metrics(metrics_path, metrics_payload)
             if result.get("status") == "completed":
+                if dataset_name == "synthetic" and model_name in {"tfidf-svm", "tfidf-rf"}:
+                    source_artifact = artifacts_dir / f"{model_name.replace('-', '_')}_synthetic.joblib"
+                    alias = artifacts_dir / f"{model_name.replace('-', '_')}.joblib"
+                    if source_artifact.exists():
+                        shutil.copy2(source_artifact, alias)
                 metrics = result["metrics"]
                 print(
                     f"[{dataset_name}/{model_name}] accuracy={metrics['accuracy']:.4f} "

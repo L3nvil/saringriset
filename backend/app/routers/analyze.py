@@ -38,6 +38,9 @@ class MatrixPaper(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     filename: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=500)
+    authors: str = Field(default="", max_length=500)
+    year: str = Field(default="", max_length=8)
     page_count: int = Field(default=0, ge=0, le=10_000)
     language: str = Field(default="en", max_length=8)
     language_label: str | None = Field(default=None, max_length=20)
@@ -292,6 +295,20 @@ async def export_job(
     fmt: Literal["xlsx", "docx"],
     session_id: str = Depends(get_session_id),
 ) -> Response:
+    return await _export_stored_job(job_id, fmt, session_id)
+
+
+@router.get("/jobs/{job_id}/export")
+async def export_job_query(
+    job_id: str,
+    format: Literal["xlsx", "docx"] = "xlsx",
+    session_id: str = Depends(get_session_id),
+) -> Response:
+    """Spec-compatible alias: GET /api/jobs/{id}/export?format=xlsx|docx."""
+    return await _export_stored_job(job_id, format, session_id)
+
+
+async def _export_stored_job(job_id: str, fmt: str, session_id: str) -> Response:
     job = database.get_job(session_id, job_id)
     if not job:
         raise HTTPException(
@@ -349,12 +366,14 @@ def privacy_notice() -> dict[str, Any]:
             "whatsapp": settings.wa_number,
             "note": "Nomor WhatsApp admin dapat berubah; lihat halaman pembayaran.",
         },
-        "delete_endpoint": "POST /api/privacy/delete",
+        "delete_endpoint": "DELETE /api/session/data",
     }
 
 
 @router.post("/privacy/delete")
 @router.delete("/privacy/delete")
+@router.delete("/session/data")
+@router.post("/session/data")
 def delete_my_data(session_id: str = Depends(get_session_id)) -> dict[str, Any]:
     result = database.delete_session_data(session_id)
     result["notice"] = (

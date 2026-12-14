@@ -8,6 +8,7 @@ import {
   adminGenerateCodes,
   adminLogin,
   adminStats,
+  downloadAdminLogs,
   formatDate,
   formatIDR,
   type AdminCode,
@@ -144,6 +145,7 @@ export default function Admin() {
   const [note, setNote] = useState("");
   const [copyState, setCopyState] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [downloadingLogs, setDownloadingLogs] = useState(false);
 
   useEffect(() => {
     document.title = "Admin — SaringRiset AI";
@@ -288,9 +290,29 @@ export default function Admin() {
               Statistik anonim. Tidak ada nama file, teks PDF, atau identitas mahasiswa di halaman ini.
             </p>
           </div>
-          <button type="button" onClick={() => token && void load(token)} className="btn-ghost px-3 py-2 text-[11px]" disabled={loading}>
-            {loading ? "Memuat…" : "Muat ulang data"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                if (!token) return;
+                setDownloadingLogs(true);
+                try {
+                  await downloadAdminLogs(token);
+                } catch (caught) {
+                  setError(caught instanceof ApiError ? caught.message : "Gagal mengunduh log CSV.");
+                } finally {
+                  setDownloadingLogs(false);
+                }
+              }}
+              className="btn-ghost px-3 py-2 text-[11px]"
+              disabled={downloadingLogs}
+            >
+              {downloadingLogs ? "Menyiapkan…" : "Unduh CSV log anonim"}
+            </button>
+            <button type="button" onClick={() => token && void load(token)} className="btn-ghost px-3 py-2 text-[11px]" disabled={loading}>
+              {loading ? "Memuat…" : "Muat ulang data"}
+            </button>
+          </div>
         </div>
 
         {warning && (

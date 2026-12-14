@@ -28,6 +28,9 @@ APP_STARTED_AT = time.time()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     database.init_db()
+    purged = database.purge_expired_jobs()
+    if purged:
+        logger.info("TTL purge removed %s expired job(s)", purged)
     for warning in settings.warnings():
         logger.warning("CONFIG: %s", warning)
     logger.info(

@@ -156,6 +156,9 @@ class ParsedPaper:
     language: str
     language_confidence: float
     source_sha256: str
+    title: str = ""
+    authors: str = ""
+    year: str = ""
     page_hashes: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -170,6 +173,9 @@ class ParsedPaper:
             "page_count": self.page_count,
             "language": self.language,
             "language_confidence": round(self.language_confidence, 4),
+            "title": self.title,
+            "authors": self.authors,
+            "year": self.year,
             "source_sha256": self.source_sha256,
             "page_hashes": self.page_hashes,
             "sentence_count": len(self.sentences),
@@ -358,6 +364,47 @@ def _trim_references(raw_pages: list[str]) -> int | None:
     return None
 
 
+def _extract_metadata(raw_pages: list[str], metadata: dict | None) -> tuple[str, str, str]:
+    """Best-effort title, authors and year from PDF metadata and front matter."""
+    metadata = metadata or {}
+    first = raw_pages[0] if raw_pages else ""
+    lines = [line.strip() for line in first.splitlines() if line.strip()]
+    title = str(metadata.get("title") or "").strip()
+    if len(title) < 5 or title.lower() in {"untitled", "microsoft word"}:
+        title = ""
+        for line in lines[:6]:
+            if len(line) >= 15 and not re.match(r"^(abstract|abstrak|doi|http|www)\b", line, re.I):
+                title = line
+                break
+    title = re.sub(r"\s+", " ", title)[:300].strip()
+
+    authors = str(metadata.get("author") or "").strip()
+    if not authors:
+        title_index = lines.index(title) if title in lines else -1
+        candidates = lines[title_index + 1 : title_index + 5] if title_index >= 0 else lines[1:4]
+        author_lines = [
+            line for line in candidates
+            if 3 <= len(line) <= 240 and not re.match(r"^(abstract|abstrak|keywords?|kata kunci|doi)\b", line, re.I)
+        ]
+        authors = " · ".join(author_lines[:2])
+    authors = re.sub(r"\s+", " ", authors)[:300].strip()
+
+    year = ""
+    raw_creation = str(metadata.get("creationDate") or "")
+    year_match = re.search(r"(19|20)\d{2}", raw_creation)
+    if year_match:
+        year = year_match.group(0)
+    for page_text in raw_pages[:3]:
+        for match in re.finditer(r"\b(19|20)\d{2}\b", page_text):
+            candidate = match.group(0)
+            if 1900 <= int(candidate) <= 2030:
+                year = candidate
+                break
+        if year:
+            break
+    return title, authors, year
+
+
 def parse_pdf_bytes(
     data: bytes,
     filename: str,
@@ -393,9 +440,11 @@ def parse_pdf_bytes(
         raw_pages: list[str] = []
         for page in document:
             raw_pages.append(page.get_text("text") or "")
+        metadata = dict(document.metadata or {})
     finally:
         document.close()
 
+    title, authors, year = _extract_metadata(raw_pages, metadata)
     warnings: list[str] = []
     raw_pages = _trim_front_matter(raw_pages)
     reference_start = _trim_references(raw_pages)
@@ -438,6 +487,9 @@ def parse_pdf_bytes(
         language=language,
         language_confidence=language_confidence,
         source_sha256=hashlib.sha256(data).hexdigest(),
+        title=title,
+        authors=authors,
+        year=year,
         page_hashes=page_hashes,
         warnings=warnings,
     )

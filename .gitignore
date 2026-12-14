@@ -28,6 +28,11 @@ ml/artifacts/scibert*/
 ml/artifacts/*.joblib
 !ml/artifacts/tfidf_svm_pubmed.joblib
 !ml/artifacts/tfidf_svm_csabstruct.joblib
+!ml/artifacts/tfidf_svm.joblib
+!ml/artifacts/tfidf_rf.joblib
+!ml/artifacts/tfidf_svm_synthetic.joblib
+!ml/artifacts/tfidf_rf_synthetic.joblib
+ml/artifacts/csabstruct_component_probabilities.npz
 !ml/artifacts/metrics.json
 !ml/artifacts/*.png
 

@@ -1,0 +1,69 @@
+name: saringriset-ai
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: saringriset-ai-backend:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_PATH: /app/data/saringriset.db
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      ADMIN_TOKEN_SECRET: ${ADMIN_TOKEN_SECRET:-change-me-production-token-secret}
+      SESSION_HASH_SALT: ${SESSION_HASH_SALT:-change-me-production-session-salt}
+      WA_NUMBER: ${WA_NUMBER:-6281234567890}
+      QRIS_IMAGE_URL: ${QRIS_IMAGE_URL:-/qris-placeholder.svg}
+      PACK_PRICE_IDR: ${PACK_PRICE_IDR:-15000}
+      PACK_CREDITS: ${PACK_CREDITS:-10}
+      FREE_PDF_LIMIT: ${FREE_PDF_LIMIT:-2}
+      MAX_PDF_MB: ${MAX_PDF_MB:-20}
+      MAX_BATCH_FILES: ${MAX_BATCH_FILES:-10}
+      MAX_PAGES: ${MAX_PAGES:-80}
+      TOP_SENTENCES_PER_ROLE: ${TOP_SENTENCES_PER_ROLE:-2}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+      INFERENCE_TIER: ${INFERENCE_TIER:-auto}
+      ARTIFACTS_DIR: /app/ml/artifacts
+    volumes:
+      - saringriset-data:/app/data
+      - ./ml/artifacts:/app/ml/artifacts:ro
+    ports:
+      - "${BACKEND_PORT:-8001}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: saringriset-ai-frontend:local
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  saringriset-data:
+    name: saringriset-ai-data

@@ -1,0 +1,914 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-14T01:43:24+00:00",
+  "runs": [
+    {
+      "dataset": "pubmed",
+      "dataset_info": {
+        "name": "pubmed",
+        "source": "PubMed 20k RCT (Dernoncourt & Lee, 2017)",
+        "notes": "Five labels, tab-separated source format.",
+        "train_size": 180040,
+        "dev_size": 30212,
+        "test_size": 30135,
+        "train_labels": {
+          "BACKGROUND": 21727,
+          "OBJECTIVE": 13839,
+          "METHODS": 59353,
+          "RESULTS": 57953,
+          "CONCLUSIONS": 27168
+        },
+        "test_labels": {
+          "BACKGROUND": 3621,
+          "OBJECTIVE": 2333,
+          "METHODS": 9897,
+          "RESULTS": 9713,
+          "CONCLUSIONS": 4571
+        }
+      },
+      "model": "tfidf-svm",
+      "seed": 42,
+      "started_at": "2026-12-14T01:11:30+00:00",
+      "train_size": 180040,
+      "dev_size": 30212,
+      "test_size": 30135,
+      "environment": {
+        "python": "3.11.18",
+        "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+        "numpy": "2.2.1",
+        "scikit_learn": "1.6.1",
+        "torch": "2.5.1+cpu",
+        "cuda": false,
+        "transformers": "4.47.1"
+      },
+      "git_commit": null,
+      "smoke": false,
+      "status": "completed",
+      "metrics": {
+        "accuracy": 0.8799,
+        "macro_f1": 0.8281,
+        "weighted_f1": 0.8784,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.742,
+            "recall": 0.7595,
+            "f1": 0.7506,
+            "support": 3621
+          },
+          "OBJECTIVE": {
+            "precision": 0.6803,
+            "recall": 0.5782,
+            "f1": 0.6251,
+            "support": 2333
+          },
+          "METHODS": {
+            "precision": 0.9064,
+            "recall": 0.9469,
+            "f1": 0.9262,
+            "support": 9897
+          },
+          "RESULTS": {
+            "precision": 0.9225,
+            "recall": 0.9142,
+            "f1": 0.9184,
+            "support": 9713
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9295,
+            "recall": 0.9112,
+            "f1": 0.9202,
+            "support": 4571
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.7420399352401511,
+            "recall": 0.7594587130626899,
+            "f1-score": 0.7506482871570902,
+            "support": 3621.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.6802824004034291,
+            "recall": 0.5782254607801115,
+            "f1-score": 0.6251158480074143,
+            "support": 2333.0
+          },
+          "METHODS": {
+            "precision": 0.9063739239771738,
+            "recall": 0.9468525815903809,
+            "f1-score": 0.9261711800751137,
+            "support": 9897.0
+          },
+          "RESULTS": {
+            "precision": 0.9225015582796593,
+            "recall": 0.9142386492329867,
+            "f1-score": 0.9183515176586173,
+            "support": 9713.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9294800267797366,
+            "recall": 0.9111791730474732,
+            "f1-score": 0.9202386212991605,
+            "support": 4571.0
+          },
+          "accuracy": 0.8798739007798241,
+          "macro avg": {
+            "precision": 0.83613556893603,
+            "recall": 0.8219909155427285,
+            "f1-score": 0.8281050908394793,
+            "support": 30135.0
+          },
+          "weighted avg": {
+            "precision": 0.8778270784545672,
+            "recall": 0.8798739007798241,
+            "f1-score": 0.8783530087730922,
+            "support": 30135.0
+          }
+        },
+        "target_met": true,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "dev_metrics": {
+        "accuracy": 0.8831,
+        "macro_f1": 0.8312,
+        "weighted_f1": 0.882,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.7278,
+            "recall": 0.766,
+            "f1": 0.7464,
+            "support": 3449
+          },
+          "OBJECTIVE": {
+            "precision": 0.6923,
+            "recall": 0.5909,
+            "f1": 0.6376,
+            "support": 2376
+          },
+          "METHODS": {
+            "precision": 0.917,
+            "recall": 0.9416,
+            "f1": 0.9291,
+            "support": 9964
+          },
+          "RESULTS": {
+            "precision": 0.9265,
+            "recall": 0.9204,
+            "f1": 0.9234,
+            "support": 9841
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9228,
+            "recall": 0.9155,
+            "f1": 0.9191,
+            "support": 4582
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.7278236914600551,
+            "recall": 0.7660191359814439,
+            "f1-score": 0.746433112021472,
+            "support": 3449.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.6923076923076923,
+            "recall": 0.5909090909090909,
+            "f1-score": 0.6376021798365122,
+            "support": 2376.0
+          },
+          "METHODS": {
+            "precision": 0.9170169093930212,
+            "recall": 0.9415897230028101,
+            "f1-score": 0.929140876454568,
+            "support": 9964.0
+          },
+          "RESULTS": {
+            "precision": 0.9264600593229007,
+            "recall": 0.9204349151508993,
+            "f1-score": 0.9234376592924864,
+            "support": 9841.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9227892652881654,
+            "recall": 0.9155390659100829,
+            "f1-score": 0.9191498685363716,
+            "support": 4582.0
+          },
+          "accuracy": 0.883125910234344,
+          "macro avg": {
+            "precision": 0.837279523554367,
+            "recall": 0.8268983861908653,
+            "f1-score": 0.8311527392282821,
+            "support": 30212.0
+          },
+          "weighted avg": {
+            "precision": 0.8816979124621975,
+            "recall": 0.883125910234344,
+            "f1-score": 0.8819821586911802,
+            "support": 30212.0
+          }
+        },
+        "target_met": true,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "artifact": "ml/artifacts/tfidf_svm_pubmed.joblib",
+      "confusion_matrix": "ml/artifacts/confusion_pubmed_tfidf_svm.png",
+      "duration_seconds": 123.27,
+      "hyperparameters": {
+        "max_features": 100000,
+        "ngram_range": [
+          1,
+          2
+        ],
+        "class_weight": "none",
+        "structured_features": true,
+        "structured_feature_version": 2,
+        "svm_c": 1.0,
+        "rf_trees": null
+      },
+      "finished_at": "2026-12-14T01:13:34+00:00"
+    },
+    {
+      "dataset": "pubmed",
+      "dataset_info": {
+        "name": "pubmed",
+        "source": "PubMed 20k RCT (Dernoncourt & Lee, 2017)",
+        "notes": "Five labels, tab-separated source format.",
+        "train_size": 180040,
+        "dev_size": 30212,
+        "test_size": 30135,
+        "train_labels": {
+          "BACKGROUND": 21727,
+          "OBJECTIVE": 13839,
+          "METHODS": 59353,
+          "RESULTS": 57953,
+          "CONCLUSIONS": 27168
+        },
+        "test_labels": {
+          "BACKGROUND": 3621,
+          "OBJECTIVE": 2333,
+          "METHODS": 9897,
+          "RESULTS": 9713,
+          "CONCLUSIONS": 4571
+        }
+      },
+      "model": "tfidf-svm",
+      "seed": 42,
+      "started_at": "2026-12-14T01:33:16+00:00",
+      "train_size": 180040,
+      "dev_size": 30212,
+      "test_size": 30135,
+      "environment": {
+        "python": "3.11.18",
+        "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+        "numpy": "2.2.1",
+        "scikit_learn": "1.6.1",
+        "torch": "2.5.1+cpu",
+        "cuda": false,
+        "transformers": "4.47.1"
+      },
+      "git_commit": null,
+      "smoke": false,
+      "status": "completed",
+      "metrics": {
+        "accuracy": 0.8856,
+        "macro_f1": 0.8356,
+        "weighted_f1": 0.8849,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.746,
+            "recall": 0.7647,
+            "f1": 0.7552,
+            "support": 3621
+          },
+          "OBJECTIVE": {
+            "precision": 0.6713,
+            "recall": 0.6189,
+            "f1": 0.6441,
+            "support": 2333
+          },
+          "METHODS": {
+            "precision": 0.9204,
+            "recall": 0.9493,
+            "f1": 0.9346,
+            "support": 9897
+          },
+          "RESULTS": {
+            "precision": 0.9381,
+            "recall": 0.9103,
+            "f1": 0.924,
+            "support": 9713
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9131,
+            "recall": 0.9269,
+            "f1": 0.92,
+            "support": 4571
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.7459590517241379,
+            "recall": 0.7647058823529411,
+            "f1-score": 0.7552161461884631,
+            "support": 3621.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.6713156671315668,
+            "recall": 0.6189455636519503,
+            "f1-score": 0.6440677966101694,
+            "support": 2333.0
+          },
+          "METHODS": {
+            "precision": 0.9204467522288625,
+            "recall": 0.949277558856219,
+            "f1-score": 0.9346398726621568,
+            "support": 9897.0
+          },
+          "RESULTS": {
+            "precision": 0.9381432360742705,
+            "recall": 0.9103263667250078,
+            "f1-score": 0.9240254990072108,
+            "support": 9713.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.913146551724138,
+            "recall": 0.9269306497484139,
+            "f1-score": 0.9199869720985778,
+            "support": 4571.0
+          },
+          "accuracy": 0.8855815496930479,
+          "macro avg": {
+            "precision": 0.8378022517765951,
+            "recall": 0.8340372042669065,
+            "f1-score": 0.8355872573133155,
+            "support": 30135.0
+          },
+          "weighted avg": {
+            "precision": 0.8847896739485823,
+            "recall": 0.8855815496930479,
+            "f1-score": 0.8849410577699337,
+            "support": 30135.0
+          }
+        },
+        "target_met": true,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "dev_metrics": {
+        "accuracy": 0.8887,
+        "macro_f1": 0.8387,
+        "weighted_f1": 0.8883,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.7358,
+            "recall": 0.7712,
+            "f1": 0.7531,
+            "support": 3449
+          },
+          "OBJECTIVE": {
+            "precision": 0.6825,
+            "recall": 0.6296,
+            "f1": 0.655,
+            "support": 2376
+          },
+          "METHODS": {
+            "precision": 0.9285,
+            "recall": 0.9441,
+            "f1": 0.9363,
+            "support": 9964
+          },
+          "RESULTS": {
+            "precision": 0.9402,
+            "recall": 0.9168,
+            "f1": 0.9283,
+            "support": 9841
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9113,
+            "recall": 0.9304,
+            "f1": 0.9207,
+            "support": 4582
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.73582295988935,
+            "recall": 0.7712380400115976,
+            "f1-score": 0.753114382785957,
+            "support": 3449.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.6824817518248175,
+            "recall": 0.6296296296296297,
+            "f1-score": 0.6549912434325744,
+            "support": 2376.0
+          },
+          "METHODS": {
+            "precision": 0.9285361760931794,
+            "recall": 0.9440987555198715,
+            "f1-score": 0.936252799203782,
+            "support": 9964.0
+          },
+          "RESULTS": {
+            "precision": 0.9401834097540642,
+            "recall": 0.916776750330251,
+            "f1-score": 0.9283325616093019,
+            "support": 9841.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9112868747327918,
+            "recall": 0.930379746835443,
+            "f1-score": 0.9207343412526998,
+            "support": 4582.0
+          },
+          "accuracy": 0.8886535151595393,
+          "macro avg": {
+            "precision": 0.8396622344588407,
+            "recall": 0.8384245844653584,
+            "f1-score": 0.838685065656863,
+            "support": 30212.0
+          },
+          "weighted avg": {
+            "precision": 0.8883630969482977,
+            "recall": 0.8886535151595393,
+            "f1-score": 0.8882927009899396,
+            "support": 30212.0
+          }
+        },
+        "target_met": true,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "artifact": "ml/artifacts/tfidf_svm_pubmed.joblib",
+      "confusion_matrix": "ml/artifacts/confusion_pubmed_tfidf_svm.png",
+      "duration_seconds": 61.91,
+      "hyperparameters": {
+        "max_features": 100000,
+        "ngram_range": [
+          1,
+          2
+        ],
+        "class_weight": "balanced",
+        "structured_features": true,
+        "structured_feature_version": 2,
+        "svm_c": 0.25,
+        "rf_trees": null
+      },
+      "finished_at": "2026-12-14T01:34:19+00:00"
+    },
+    {
+      "dataset": "csabstruct",
+      "dataset_info": {
+        "name": "csabstruct",
+        "source": "CSAbstruct (Cohan et al., 2019)",
+        "notes": "Label 'other' is mapped to CONCLUSIONS to match the five-role product schema.",
+        "train_size": 11333,
+        "dev_size": 2026,
+        "test_size": 1349,
+        "train_labels": {
+          "BACKGROUND": 3615,
+          "OBJECTIVE": 1325,
+          "METHODS": 3621,
+          "RESULTS": 2422,
+          "CONCLUSIONS": 350
+        },
+        "test_labels": {
+          "BACKGROUND": 493,
+          "OBJECTIVE": 155,
+          "METHODS": 421,
+          "RESULTS": 219,
+          "CONCLUSIONS": 61
+        }
+      },
+      "model": "tfidf-svm",
+      "seed": 42,
+      "started_at": "2026-12-14T01:42:03+00:00",
+      "train_size": 11333,
+      "dev_size": 2026,
+      "test_size": 1349,
+      "environment": {
+        "python": "3.11.18",
+        "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+        "numpy": "2.2.1",
+        "scikit_learn": "1.6.1",
+        "torch": "2.5.1+cpu",
+        "cuda": false,
+        "transformers": "4.47.1"
+      },
+      "git_commit": null,
+      "smoke": false,
+      "status": "completed",
+      "metrics": {
+        "accuracy": 0.7287,
+        "macro_f1": 0.7388,
+        "weighted_f1": 0.7293,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.8043,
+            "recall": 0.7667,
+            "f1": 0.785,
+            "support": 493
+          },
+          "OBJECTIVE": {
+            "precision": 0.5844,
+            "recall": 0.5806,
+            "f1": 0.5825,
+            "support": 155
+          },
+          "METHODS": {
+            "precision": 0.7207,
+            "recall": 0.6865,
+            "f1": 0.7032,
+            "support": 421
+          },
+          "RESULTS": {
+            "precision": 0.6464,
+            "recall": 0.7763,
+            "f1": 0.7054,
+            "support": 219
+          },
+          "CONCLUSIONS": {
+            "precision": 0.918,
+            "recall": 0.918,
+            "f1": 0.918,
+            "support": 61
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.8042553191489362,
+            "recall": 0.7667342799188641,
+            "f1-score": 0.7850467289719626,
+            "support": 493.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.5844155844155844,
+            "recall": 0.5806451612903226,
+            "f1-score": 0.5825242718446602,
+            "support": 155.0
+          },
+          "METHODS": {
+            "precision": 0.7206982543640897,
+            "recall": 0.6864608076009501,
+            "f1-score": 0.7031630170316302,
+            "support": 421.0
+          },
+          "RESULTS": {
+            "precision": 0.6463878326996197,
+            "recall": 0.776255707762557,
+            "f1-score": 0.7053941908713693,
+            "support": 219.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9180327868852459,
+            "recall": 0.9180327868852459,
+            "f1-score": 0.9180327868852459,
+            "support": 61.0
+          },
+          "accuracy": 0.7286879169755375,
+          "macro avg": {
+            "precision": 0.7347579555026952,
+            "recall": 0.7456257486915879,
+            "f1-score": 0.7388321991209736,
+            "support": 1349.0
+          },
+          "weighted avg": {
+            "precision": 0.7324352767778648,
+            "recall": 0.7286879169755375,
+            "f1-score": 0.7293048610009237,
+            "support": 1349.0
+          }
+        },
+        "target_met": false,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "dev_metrics": {
+        "accuracy": 0.5607,
+        "macro_f1": 0.5661,
+        "weighted_f1": 0.5594,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.6177,
+            "recall": 0.6549,
+            "f1": 0.6358,
+            "support": 681
+          },
+          "OBJECTIVE": {
+            "precision": 0.4297,
+            "recall": 0.4385,
+            "f1": 0.4341,
+            "support": 244
+          },
+          "METHODS": {
+            "precision": 0.5442,
+            "recall": 0.5224,
+            "f1": 0.5331,
+            "support": 624
+          },
+          "RESULTS": {
+            "precision": 0.5433,
+            "recall": 0.5049,
+            "f1": 0.5234,
+            "support": 410
+          },
+          "CONCLUSIONS": {
+            "precision": 0.6667,
+            "recall": 0.7463,
+            "f1": 0.7042,
+            "support": 67
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.6177285318559557,
+            "recall": 0.6549192364170338,
+            "f1-score": 0.6357804704205274,
+            "support": 681.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.42971887550200805,
+            "recall": 0.4385245901639344,
+            "f1-score": 0.4340770791075051,
+            "support": 244.0
+          },
+          "METHODS": {
+            "precision": 0.5442404006677797,
+            "recall": 0.5224358974358975,
+            "f1-score": 0.5331152902698283,
+            "support": 624.0
+          },
+          "RESULTS": {
+            "precision": 0.5433070866141733,
+            "recall": 0.5048780487804878,
+            "f1-score": 0.5233881163084703,
+            "support": 410.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.6666666666666666,
+            "recall": 0.746268656716418,
+            "f1-score": 0.704225352112676,
+            "support": 67.0
+          },
+          "accuracy": 0.56071076011846,
+          "macro avg": {
+            "precision": 0.5603323122613166,
+            "recall": 0.5734052859027543,
+            "f1-score": 0.5661172616438014,
+            "support": 2026.0
+          },
+          "weighted avg": {
+            "precision": 0.5590094363334492,
+            "recall": 0.56071076011846,
+            "f1-score": 0.5593867102986205,
+            "support": 2026.0
+          }
+        },
+        "target_met": false,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "artifact": "ml/artifacts/tfidf_svm_csabstruct.joblib",
+      "confusion_matrix": "ml/artifacts/confusion_csabstruct_tfidf_svm.png",
+      "duration_seconds": 2.5,
+      "hyperparameters": {
+        "max_features": 100000,
+        "ngram_range": [
+          1,
+          2
+        ],
+        "class_weight": "balanced",
+        "structured_features": true,
+        "structured_feature_version": 2,
+        "svm_c": 0.25,
+        "rf_trees": null
+      },
+      "finished_at": "2026-12-14T01:42:06+00:00"
+    },
+    {
+      "dataset": "pubmed",
+      "dataset_info": {
+        "name": "pubmed",
+        "source": "PubMed 20k RCT (Dernoncourt & Lee, 2017)",
+        "notes": "Five labels, tab-separated source format.",
+        "train_size": 180040,
+        "dev_size": 30212,
+        "test_size": 30135,
+        "train_labels": {
+          "BACKGROUND": 21727,
+          "OBJECTIVE": 13839,
+          "METHODS": 59353,
+          "RESULTS": 57953,
+          "CONCLUSIONS": 27168
+        },
+        "test_labels": {
+          "BACKGROUND": 3621,
+          "OBJECTIVE": 2333,
+          "METHODS": 9897,
+          "RESULTS": 9713,
+          "CONCLUSIONS": 4571
+        }
+      },
+      "model": "tfidf-rf",
+      "seed": 42,
+      "started_at": "2026-12-14T01:42:13+00:00",
+      "train_size": 180040,
+      "dev_size": 30212,
+      "test_size": 30135,
+      "environment": {
+        "python": "3.11.18",
+        "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+        "numpy": "2.2.1",
+        "scikit_learn": "1.6.1",
+        "torch": "2.5.1+cpu",
+        "cuda": false,
+        "transformers": "4.47.1"
+      },
+      "git_commit": null,
+      "smoke": false,
+      "status": "completed",
+      "metrics": {
+        "accuracy": 0.871,
+        "macro_f1": 0.8256,
+        "weighted_f1": 0.8705,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.7563,
+            "recall": 0.7611,
+            "f1": 0.7587,
+            "support": 3621
+          },
+          "OBJECTIVE": {
+            "precision": 0.657,
+            "recall": 0.6279,
+            "f1": 0.6421,
+            "support": 2333
+          },
+          "METHODS": {
+            "precision": 0.8929,
+            "recall": 0.9406,
+            "f1": 0.9161,
+            "support": 9897
+          },
+          "RESULTS": {
+            "precision": 0.9304,
+            "recall": 0.8767,
+            "f1": 0.9027,
+            "support": 9713
+          },
+          "CONCLUSIONS": {
+            "precision": 0.8975,
+            "recall": 0.9197,
+            "f1": 0.9085,
+            "support": 4571
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.756311745334797,
+            "recall": 0.7611157138911903,
+            "f1-score": 0.7587061252580867,
+            "support": 3621.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.6569506726457399,
+            "recall": 0.6279468495499357,
+            "f1-score": 0.6421214113521806,
+            "support": 2333.0
+          },
+          "METHODS": {
+            "precision": 0.8929496402877698,
+            "recall": 0.9405880569869658,
+            "f1-score": 0.9161499852376734,
+            "support": 9897.0
+          },
+          "RESULTS": {
+            "precision": 0.9303977272727273,
+            "recall": 0.87666014619582,
+            "f1-score": 0.9027299231380864,
+            "support": 9713.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.8975234842015372,
+            "recall": 0.9197112229271495,
+            "f1-score": 0.9084819016747704,
+            "support": 4571.0
+          },
+          "accuracy": 0.8710469553675129,
+          "macro avg": {
+            "precision": 0.8268266539485142,
+            "recall": 0.8252043979102123,
+            "f1-score": 0.8256378693321595,
+            "support": 30135.0
+          },
+          "weighted avg": {
+            "precision": 0.871024599646693,
+            "recall": 0.8710469553675129,
+            "f1-score": 0.870528191542626,
+            "support": 30135.0
+          }
+        },
+        "target_met": true,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "dev_metrics": {
+        "accuracy": 0.875,
+        "macro_f1": 0.8283,
+        "weighted_f1": 0.8747,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.7355,
+            "recall": 0.7634,
+            "f1": 0.7492,
+            "support": 3449
+          },
+          "OBJECTIVE": {
+            "precision": 0.6761,
+            "recall": 0.6351,
+            "f1": 0.6549,
+            "support": 2376
+          },
+          "METHODS": {
+            "precision": 0.9027,
+            "recall": 0.9421,
+            "f1": 0.922,
+            "support": 9964
+          },
+          "RESULTS": {
+            "precision": 0.9337,
+            "recall": 0.8858,
+            "f1": 0.9091,
+            "support": 9841
+          },
+          "CONCLUSIONS": {
+            "precision": 0.8984,
+            "recall": 0.9147,
+            "f1": 0.9065,
+            "support": 4582
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.7354748603351955,
+            "recall": 0.7634096839663671,
+            "f1-score": 0.7491819604495661,
+            "support": 3449.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.6760752688172043,
+            "recall": 0.63510101010101,
+            "f1-score": 0.6549479166666666,
+            "support": 2376.0
+          },
+          "METHODS": {
+            "precision": 0.9026829502836812,
+            "recall": 0.9420915295062224,
+            "f1-score": 0.9219663114472327,
+            "support": 9964.0
+          },
+          "RESULTS": {
+            "precision": 0.9336975149957155,
+            "recall": 0.8857839650442029,
+            "f1-score": 0.9091098711998749,
+            "support": 9841.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.8983922829581994,
+            "recall": 0.9146660846791794,
+            "f1-score": 0.9064561479398724,
+            "support": 4582.0
+          },
+          "accuracy": 0.8750496491460347,
+          "macro avg": {
+            "precision": 0.8292645754779991,
+            "recall": 0.8282104546593964,
+            "f1-score": 0.8283324415406426,
+            "support": 30212.0
+          },
+          "weighted avg": {
+            "precision": 0.8752247859863522,
+            "recall": 0.8750496491460347,
+            "f1-score": 0.87470175662615,
+            "support": 30212.0
+          }
+        },
+        "target_met": true,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85"
+      },
+      "artifact": "ml/artifacts/tfidf_rf_pubmed.joblib",
+      "confusion_matrix": "ml/artifacts/confusion_pubmed_tfidf_rf.png",
+      "duration_seconds": 69.63,
+      "hyperparameters": {
+        "max_features": 60000,
+        "ngram_range": [
+          1,
+          2
+        ],
+        "class_weight": "balanced",
+        "structured_features": true,
+        "structured_feature_version": 2,
+        "svm_c": null,
+        "rf_trees": 100
+      },
+      "finished_at": "2026-12-14T01:43:24+00:00"
+    }
+  ]
+}

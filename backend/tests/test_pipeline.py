@@ -1,0 +1,452 @@
+"""Unit and integration tests for the zero-hallucination pipeline."""
+from __future__ import annotations
+
+import io
+import uuid
+
+import numpy as np
+from docx import Document
+from openpyxl import load_workbook
+
+from app import database
+from app.inference import ROLES, HeuristicClassifier, get_engine
+from app.pdf_parser import normalize_text, parse_pdf_bytes, split_sentences
+
+from .conftest import session_headers, upload_files
+
+
+def _new_session() -> str:
+    return f"pytest-{uuid.uuid4()}"
+
+
+# ---------------------------------------------------------------------------
+# System
+# ---------------------------------------------------------------------------
+def test_health_and_public_config(client):
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    payload = health.json()
+    assert payload["status"] == "ok"
+    assert payload["database"] == "ok"
+    assert payload["inference"]["active_tier"] == "heuristic-en-id"
+
+    config = client.get("/api/config").json()
+    assert config["free_pdf_limit"] == 2
+    assert config["pack_credits"] == 10
+    assert config["pack_price_idr"] == 15000
+
+
+def test_openapi_is_available(client):
+    response = client.get("/api/openapi.json")
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert "/api/analyze" in paths
+    assert "/api/export/{fmt}" in paths
+    assert "/api/admin/codes" in paths
+
+
+# ---------------------------------------------------------------------------
+# Parser
+# ---------------------------------------------------------------------------
+def test_parser_returns_page_anchored_verbatim_sentences(parsed_sample):
+    assert parsed_sample.page_count == 3
+    assert parsed_sample.language == "en"
+    assert len(parsed_sample.sentences) >= 12
+    for sentence in parsed_sample.sentences:
+        assert 1 <= sentence.page <= parsed_sample.page_count
+        assert sentence.text in parsed_sample.page_text(sentence.page)
+        assert len(sentence.text) >= 30
+        assert not sentence.text.startswith("Abstract")
+    # The front matter/title must not be glued to the abstract.
+    assert parsed_sample.sentences[0].text.startswith("Background:")
+
+
+def test_reference_section_is_ignored(sample_pdf_with_references):
+    parsed = parse_pdf_bytes(sample_pdf_with_references.read_bytes(), "with-refs.pdf")
+    assert parsed.page_count == 3
+    assert any("referensi" in warning.lower() for warning in parsed.warnings)
+    joined = " ".join(sentence.text for sentence in parsed.sentences)
+    assert "doi:10.1000" not in joined
+    assert "References" not in joined
+
+
+def test_indonesian_language_detection(indonesian_pdf):
+    parsed = parse_pdf_bytes(indonesian_pdf.read_bytes(), indonesian_pdf.name)
+    assert parsed.language == "id"
+    assert parsed.language_confidence > 0.7
+    assert any(sentence.text.startswith("Latar Belakang") for sentence in parsed.sentences)
+
+
+def test_sentence_splitter_handles_abbreviations_and_decimals():
+    page = normalize_text(
+        "The trial by Smith et al. (2020) enrolled 1.5 million patients. "
+        "We used 0.9% saline and followed participants for 12.5 months. "
+        "Results were significant (p < 0.001) in the intervention group. "
+        "In conclusion, the intervention was safe."
+    )
+    sentences = split_sentences(page, page=1, min_chars=10)
+    assert len(sentences) == 4
+    assert sentences[0].text.startswith("The trial")
+    assert all(sentence.text in page for sentence in sentences)
+
+
+def test_normalisation_is_idempotent_and_dehyphenates():
+    raw = "A random-\nized trial  with   multiple spaces.\nNext line here."
+    normalised = normalize_text(raw)
+    assert "randomized" in normalised
+    assert "  " not in normalised
+    assert normalize_text(normalised) == normalised
+
+
+# ---------------------------------------------------------------------------
+# Inference
+# ---------------------------------------------------------------------------
+def test_heuristic_probabilities_are_valid_distributions():
+    classifier = HeuristicClassifier()
+    sentences = [
+        "Previous studies have shown that the burden of disease is increasing.",
+        "This study aimed to evaluate the effect of the intervention.",
+        "We conducted a randomized controlled trial with 120 participants.",
+        "Results showed a significant reduction in symptoms (p < 0.001).",
+        "In conclusion, the intervention should be recommended.",
+    ]
+    probabilities = classifier.predict_proba(sentences, "en")
+    assert probabilities.shape == (5, len(ROLES))
+    assert np.all(probabilities >= 0)
+    assert np.allclose(probabilities.sum(axis=1), 1.0)
+    assert probabilities[1].argmax() == ROLES.index("OBJECTIVE")
+    assert probabilities[2].argmax() == ROLES.index("METHODS")
+    assert probabilities[3].argmax() == ROLES.index("RESULTS")
+    assert probabilities[4].argmax() == ROLES.index("CONCLUSIONS")
+
+
+def test_matrix_cells_are_extractive_and_unique(parsed_sample):
+    matrix = get_engine().classify_paper(parsed_sample, top_k=2)
+    seen: set[str] = set()
+    for role in ROLES:
+        assert role in matrix["roles"]
+        for cell in matrix["roles"][role]:
+            assert cell["text"] in parsed_sample.page_text(cell["page"])
+            assert cell["text"] not in seen
+            assert 0 <= cell["confidence"] <= 1
+            seen.add(cell["text"])
+            assert cell["page"] >= 1
+
+
+def test_structured_features_are_bounded():
+    from app.structured_features import N_FEATURES, structured_features
+
+    sentences = [
+        "Previous studies have shown an association.",
+        "We conducted a randomized trial with 120 participants.",
+        "Results showed a significant reduction (p < 0.001).",
+        "In conclusion, the intervention should be recommended.",
+    ]
+    features = structured_features(sentences, paper_ids=["p1", "p1", "p1", "p1"])
+    assert features.shape == (4, N_FEATURES)
+    assert np.all(features >= 0) and np.all(features <= 1)
+    assert features[0, 16] == 1  # first sentence
+    assert features[-1, 17] == 1  # last sentence
+    assert features[2, 9] == 1  # statistical cue
+    # Without paper_ids all sentences form one document (API inference path).
+    assert np.allclose(features, structured_features(sentences))
+
+
+def test_bundled_pubmed_artifact_is_compatible(parsed_sample):
+    import pytest
+
+    from app.config import settings
+
+    artifact = settings.artifacts_dir / "tfidf_svm_pubmed.joblib"
+    if not artifact.exists():
+        pytest.skip("Bundled PubMed artifact not present in this environment")
+    from app.inference import SklearnClassifier
+
+    classifier = SklearnClassifier(artifact, language="en")
+    probabilities = classifier.predict_proba([sentence.text for sentence in parsed_sample.sentences])
+    assert probabilities.shape == (len(parsed_sample.sentences), len(ROLES))
+    assert np.all(probabilities >= 0)
+    assert np.allclose(probabilities.sum(axis=1), 1.0, atol=1e-6)
+    assert classifier.uses_structured_features is True
+
+
+# ---------------------------------------------------------------------------
+# Analyze API
+# ---------------------------------------------------------------------------
+def test_analyze_requires_consent(client, sample_pdf):
+    response = upload_files(client, [sample_pdf], _new_session(), consent=False)
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "CONSENT_REQUIRED"
+
+
+def test_analyze_batch_extractive_with_free_quota(client, sample_pdf, indonesian_pdf):
+    session_id = _new_session()
+    response = upload_files(client, [sample_pdf, indonesian_pdf], session_id)
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["processed"] == 2
+    assert len(payload["papers"]) == 2
+    assert payload["balance"]["free_remaining"] == 0
+    assert payload["balance"]["total_remaining"] == 0
+    assert payload["papers"][1]["language"] == "id"
+    assert payload["job_id"]
+
+    for paper, path in zip(payload["papers"], [sample_pdf, indonesian_pdf]):
+        parsed = parse_pdf_bytes(path.read_bytes(), path.name)
+        for role in ROLES:
+            assert paper["roles"][role], f"{paper['filename']} missing {role}"
+            for cell in paper["roles"][role]:
+                assert cell["text"] in parsed.page_text(cell["page"])
+                assert 0 <= cell["confidence"] <= 1
+
+    # The session can retrieve its job, but another session cannot.
+    job = client.get(f"/api/jobs/{payload['job_id']}", headers=session_headers(session_id))
+    assert job.status_code == 200
+    assert job.json()["paper_count"] == 2
+    intruder = client.get(f"/api/jobs/{payload['job_id']}", headers=session_headers(_new_session()))
+    assert intruder.status_code == 404
+
+
+def test_free_limit_triggers_paywall(client, sample_pdf):
+    session_id = _new_session()
+    first = upload_files(client, [sample_pdf], session_id)
+    second = upload_files(client, [sample_pdf], session_id)
+    assert first.status_code == 200
+    assert second.status_code == 200
+    third = upload_files(client, [sample_pdf], session_id)
+    assert third.status_code == 402
+    detail = third.json()["detail"]
+    assert detail["code"] == "PAYWALL"
+    assert detail["pack"]["price_idr"] == 15000
+    assert detail["pack"]["credits"] == 10
+    assert detail["balance"]["free_remaining"] == 0
+
+
+def test_invalid_pdf_does_not_consume_credit(client, sample_pdf):
+    session_id = _new_session()
+    files = [
+        ("files", ("broken.pdf", b"%PDF-1.4 not really a pdf", "application/pdf")),
+        ("files", (sample_pdf.name, sample_pdf.read_bytes(), "application/pdf")),
+    ]
+    response = client.post(
+        "/api/analyze",
+        headers=session_headers(session_id),
+        files=files,
+        data={"consent": "true"},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["processed"] == 1
+    assert payload["errors"][0]["code"] == "PDF_PARSE_ERROR"
+    assert payload["balance"]["free_remaining"] == 1
+
+
+def test_all_invalid_pdfs_return_422_and_keep_quota(client):
+    session_id = _new_session()
+    response = client.post(
+        "/api/analyze",
+        headers=session_headers(session_id),
+        files=[("files", ("bad.pdf", b"not a pdf", "application/pdf"))],
+        data={"consent": "true"},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "NO_VALID_PDF"
+    balance = client.get("/api/credits", headers=session_headers(session_id)).json()["balance"]
+    assert balance["free_remaining"] == 2
+
+
+# ---------------------------------------------------------------------------
+# Exports
+# ---------------------------------------------------------------------------
+def test_xlsx_and_docx_exports_contain_verbatim_sentences(client, sample_pdf):
+    session_id = _new_session()
+    analysis = upload_files(client, [sample_pdf], session_id)
+    assert analysis.status_code == 200
+    payload = analysis.json()
+
+    xlsx = client.post(
+        "/api/export/xlsx",
+        headers=session_headers(session_id),
+        json={"papers": payload["papers"]},
+    )
+    assert xlsx.status_code == 200, xlsx.text
+    assert xlsx.content[:2] == b"PK"
+    workbook = load_workbook(io.BytesIO(xlsx.content))
+    assert "Literature Matrix" in workbook.sheetnames
+    matrix_values = " ".join(
+        str(cell.value)
+        for row in workbook["Literature Matrix"].iter_rows()
+        for cell in row
+        if cell.value
+    )
+    assert "Previous studies have shown" in matrix_values
+    assert "[p. 1]" in matrix_values
+    assert workbook["Audit Trail"].max_row > 1
+
+    docx = client.post(
+        "/api/export/docx",
+        headers=session_headers(session_id),
+        json={"papers": payload["papers"]},
+    )
+    assert docx.status_code == 200, docx.text
+    assert docx.content[:2] == b"PK"
+    document = Document(io.BytesIO(docx.content))
+    docx_text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+    docx_text += "\n".join(
+        cell.text for table in document.tables for row in table.rows for cell in row.cells
+    )
+    assert "Previous studies have shown" in docx_text
+    assert "[p. 1]" in docx_text
+    assert "Audit Trail" in docx_text
+
+    job_xlsx = client.get(
+        f"/api/jobs/{payload['job_id']}/export/xlsx", headers=session_headers(session_id)
+    )
+    assert job_xlsx.status_code == 200
+    assert "SaringRiset_Literature_Matrix" in job_xlsx.headers["content-disposition"]
+
+
+def test_export_rejects_empty_matrix(client):
+    response = client.post(
+        "/api/export/docx",
+        headers=session_headers(_new_session()),
+        json={"papers": [{"filename": "empty.pdf", "roles": {}}]},
+    )
+    assert response.status_code == 422
+
+
+def test_export_job_from_another_session_is_forbidden(client, sample_pdf):
+    owner = _new_session()
+    analysis = upload_files(client, [sample_pdf], owner).json()
+    response = client.get(
+        f"/api/jobs/{analysis['job_id']}/export/docx", headers=session_headers(_new_session())
+    )
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Credits & admin
+# ---------------------------------------------------------------------------
+def test_credits_endpoint_and_redeem_flow(client, sample_pdf):
+    session_id = _new_session()
+    credits = client.get("/api/credits", headers=session_headers(session_id))
+    assert credits.status_code == 200
+    assert credits.json()["balance"]["free_remaining"] == 2
+    assert credits.json()["pack"]["credits"] == 10
+
+    invalid = client.post(
+        "/api/credits/redeem",
+        headers=session_headers(session_id),
+        json={"code": "SR-XXXX-XXXX"},
+    )
+    assert invalid.status_code == 400
+    assert invalid.json()["detail"]["code"] == "INVALID_CODE"
+
+    login = client.post("/api/admin/login", json={"password": "test-admin-password"})
+    assert login.status_code == 200
+    token = login.json()["token"]
+    generated = client.post(
+        "/api/admin/codes",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"count": 1, "credits": 10, "note": "pytest pack"},
+    )
+    assert generated.status_code == 200
+    code = generated.json()["codes"][0]["code"]
+    assert code.startswith("SR-")
+
+    # Codes are stored hashed, not in plaintext.
+    with database.get_conn() as conn:
+        row = conn.execute(
+            "SELECT code_hash, code_preview FROM access_codes ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    assert row["code_hash"] != code
+    assert len(row["code_hash"]) == 64
+    assert "••••" in row["code_preview"]
+
+    redeemed = client.post(
+        "/api/credits/redeem", headers=session_headers(session_id), json={"code": code.lower()}
+    )
+    assert redeemed.status_code == 200, redeemed.text
+    assert redeemed.json()["balance"]["paid_credits"] == 10
+    assert redeemed.json()["balance"]["total_remaining"] == 12
+
+    reused = client.post(
+        "/api/credits/redeem", headers=session_headers(session_id), json={"code": code}
+    )
+    assert reused.status_code == 409
+    assert reused.json()["detail"]["code"] == "CODE_USED"
+
+    # Paid credits are spendable after the free quota.
+    upload_files(client, [sample_pdf], session_id)
+    upload_files(client, [sample_pdf], session_id)
+    third = upload_files(client, [sample_pdf], session_id)
+    assert third.status_code == 200
+    assert third.json()["balance"]["paid_credits"] == 9
+
+    stats = client.get("/api/admin/stats", headers={"Authorization": f"Bearer {token}"})
+    assert stats.status_code == 200
+    stats_payload = stats.json()
+    assert stats_payload["codes"]["redeemed"] >= 1
+    assert stats_payload["codes"]["revenue_idr"] >= 15000
+    assert stats_payload["revenue_proof"][0]["code_preview"].startswith("SR-")
+
+
+def test_admin_rejects_bad_password_and_missing_token(client):
+    bad = client.post("/api/admin/login", json={"password": "wrong-password"})
+    assert bad.status_code == 401
+    assert bad.json()["detail"]["code"] == "INVALID_PASSWORD"
+    unauthorised = client.get("/api/admin/stats")
+    assert unauthorised.status_code == 401
+    tampered = client.get(
+        "/api/admin/stats", headers={"Authorization": "Bearer not-a-real-token"}
+    )
+    assert tampered.status_code == 401
+
+
+def test_admin_revenue_endpoint(client):
+    login = client.post("/api/admin/login", json={"password": "test-admin-password"}).json()
+    response = client.get(
+        "/api/admin/revenue", headers={"Authorization": f"Bearer {login['token']}"}
+    )
+    assert response.status_code == 200
+    assert response.json()["revenue_idr"] >= 0
+
+
+# ---------------------------------------------------------------------------
+# Privacy / UU PDP
+# ---------------------------------------------------------------------------
+def test_privacy_notice_and_delete_everything(client, sample_pdf):
+    session_id = _new_session()
+    analysis = upload_files(client, [sample_pdf, sample_pdf], session_id)
+    assert analysis.status_code == 200
+    job_id = analysis.json()["job_id"]
+    assert client.get(f"/api/jobs/{job_id}", headers=session_headers(session_id)).status_code == 200
+
+    notice = client.get("/api/privacy/notice")
+    assert notice.status_code == 200
+    assert "27 Tahun 2022" in notice.json()["regulation"]
+
+    deleted = client.post("/api/privacy/delete", headers=session_headers(session_id))
+    assert deleted.status_code == 200
+    payload = deleted.json()
+    assert payload["deleted"] is True
+    assert payload["jobs_deleted"] >= 1
+    assert client.get(f"/api/jobs/{job_id}", headers=session_headers(session_id)).status_code == 404
+
+    # A new session shell is created, but the free quota is not reset.
+    balance = client.get("/api/credits", headers=session_headers(session_id)).json()["balance"]
+    assert balance["free_remaining"] == 0
+
+
+def test_privacy_delete_accepts_delete_verb(client, sample_pdf):
+    session_id = _new_session()
+    upload_files(client, [sample_pdf], session_id)
+    response = client.delete("/api/privacy/delete", headers=session_headers(session_id))
+    assert response.status_code == 200
+    assert response.json()["deleted"] is True
+
+
+def test_missing_session_header_is_rejected(client):
+    response = client.get("/api/credits")
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "SESSION_REQUIRED"

@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+htmlcov/
+.coverage
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Runtime data
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+backend/app/static/qris.*
+
+# ML datasets & large artifacts (downloaded by ml/data_loader.py)
+ml/data/
+ml/artifacts/*.onnx
+ml/artifacts/scibert*/
+ml/artifacts/*.joblib
+!ml/artifacts/tfidf_svm_pubmed.joblib
+!ml/artifacts/metrics.json
+!ml/artifacts/*.png
+
+# Environment
+.env
+.env.local
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Generated samples
+backend/tests/samples/

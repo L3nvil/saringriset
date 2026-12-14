@@ -26,6 +26,7 @@ Examples
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import platform
@@ -456,39 +457,51 @@ def train_scibert(
             shutil.rmtree(directory)
 
     use_cuda = torch.cuda.is_available() and args.device != "cpu"
-    training_args = TrainingArguments(
-        output_dir=str(checkpoint_dir),
-        eval_strategy="epoch",
-        save_strategy="epoch",
-        logging_steps=args.logging_steps,
-        per_device_train_batch_size=args.batch_size,
-        per_device_eval_batch_size=args.batch_size * 2,
-        learning_rate=args.learning_rate,
-        num_train_epochs=args.epochs,
-        weight_decay=0.01,
-        warmup_ratio=0.1,
-        load_best_model_at_end=True,
-        metric_for_best_model="macro_f1",
-        greater_is_better=True,
-        save_total_limit=1,
-        report_to=[],
-        seed=args.seed,
-        data_seed=args.seed,
-        fp16=use_cuda,
-        use_cpu=not use_cuda,
-        dataloader_num_workers=0,
-        remove_unused_columns=False,
-        save_safetensors=True,
-    )
-    trainer = Trainer(
-        model=model,
-        args=training_args,
-        train_dataset=train_dataset,
-        eval_dataset=dev_dataset,
-        processing_class=tokenizer,
-        data_collator=collator,
-        compute_metrics=metrics_fn,
-    )
+    steps_per_epoch = max(1, len(train_dataset) // max(1, args.batch_size))
+    warmup_steps = max(1, int(steps_per_epoch * args.epochs * 0.1))
+    training_kwargs: dict[str, Any] = {
+        "output_dir": str(checkpoint_dir),
+        "eval_strategy": "epoch",
+        "save_strategy": "epoch",
+        "logging_steps": args.logging_steps,
+        "per_device_train_batch_size": args.batch_size,
+        "per_device_eval_batch_size": args.batch_size * 2,
+        "learning_rate": args.learning_rate,
+        "num_train_epochs": args.epochs,
+        "weight_decay": 0.01,
+        "warmup_steps": warmup_steps,
+        "load_best_model_at_end": True,
+        "metric_for_best_model": "macro_f1",
+        "greater_is_better": True,
+        "save_total_limit": 1,
+        "report_to": [],
+        "seed": args.seed,
+        "data_seed": args.seed,
+        "fp16": use_cuda,
+        "use_cpu": not use_cuda,
+        "dataloader_num_workers": 0,
+        "remove_unused_columns": False,
+        "save_safetensors": True,
+    }
+    # Transformers 5 renamed/removed a few dataclass fields.  Filter only
+    # optional fields; every remaining argument is passed explicitly.
+    training_params = inspect.signature(TrainingArguments.__init__).parameters
+    training_kwargs = {key: value for key, value in training_kwargs.items() if key in training_params}
+    training_args = TrainingArguments(**training_kwargs)
+    trainer_kwargs: dict[str, Any] = {
+        "model": model,
+        "args": training_args,
+        "train_dataset": train_dataset,
+        "eval_dataset": dev_dataset,
+        "data_collator": collator,
+        "compute_metrics": metrics_fn,
+    }
+    trainer_params = inspect.signature(Trainer.__init__).parameters
+    if "processing_class" in trainer_params:
+        trainer_kwargs["processing_class"] = tokenizer
+    elif "tokenizer" in trainer_params:
+        trainer_kwargs["tokenizer"] = tokenizer
+    trainer = Trainer(**trainer_kwargs)
     trainer.train()
     dev_result = trainer.evaluate(eval_dataset=dev_dataset)
     prediction = trainer.predict(test_dataset)

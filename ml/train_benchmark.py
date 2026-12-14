@@ -435,7 +435,9 @@ def train_scibert(
         args.scibert_model,
         num_labels=len(ROLES),
         ignore_mismatched_sizes=True,
+        torch_dtype=torch.float32,
     )
+    model = model.float()
 
     train_dataset = _TokenizedDataset(train_split.sentences, train_split.labels, tokenizer, args.max_length)
     dev_dataset = _TokenizedDataset(bundle.dev.sentences, bundle.dev.labels, tokenizer, args.max_length)
@@ -718,8 +720,12 @@ def train_scibert_doc(
     )
     tokenizer = AutoTokenizer.from_pretrained(args.scibert_model, use_fast=True)
     model = AutoModelForTokenClassification.from_pretrained(
-        args.scibert_model, num_labels=len(ROLES), ignore_mismatched_sizes=True
+        args.scibert_model,
+        num_labels=len(ROLES),
+        ignore_mismatched_sizes=True,
+        torch_dtype=torch.float32,
     )
+    model = model.float()
     train_examples = _document_examples(tokenizer, train_split, args.max_length)
     dev_examples = _document_examples(tokenizer, bundle.dev, args.max_length)
     test_examples = _document_examples(tokenizer, bundle.test, args.max_length)

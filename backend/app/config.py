@@ -121,9 +121,15 @@ class Settings:
         else None
     )
     tfidf_svm_path: Path | None = field(
-        default_factory=lambda: _env_path("TFIDF_SVM_PATH", DEFAULT_ARTIFACTS_DIR / "tfidf_svm_pubmed.joblib")
-        if os.getenv("TFIDF_SVM_PATH") or (DEFAULT_ARTIFACTS_DIR / "tfidf_svm_pubmed.joblib").exists()
-        else None
+        default_factory=lambda: (
+            _env_path("TFIDF_SVM_PATH", DEFAULT_ARTIFACTS_DIR / "tfidf_svm_pubmed.joblib")
+            if os.getenv("TFIDF_SVM_PATH") or (DEFAULT_ARTIFACTS_DIR / "tfidf_svm_pubmed.joblib").exists()
+            else (
+                DEFAULT_ARTIFACTS_DIR / "tfidf_svm.joblib"
+                if (DEFAULT_ARTIFACTS_DIR / "tfidf_svm.joblib").exists()
+                else None
+            )
+        )
     )
     tfidf_svm_id_path: Path | None = field(
         default_factory=lambda: _env_path("TFIDF_SVM_ID_PATH", DEFAULT_ARTIFACTS_DIR / "tfidf_svm_id.joblib")

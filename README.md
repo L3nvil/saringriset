@@ -297,7 +297,8 @@ Metrics are on the official test splits.
 | PubMed 20k RCT | TF-IDF + LinearSVC (C=0.25, balanced, structured) | **0.8856** | 0.8356 | **0.8849** | 180,040 |
 | PubMed 20k RCT | SciBERT fine-tuned, sentence classifier | 0.8788 | 0.8224 | 0.8771 | 180,040 |
 | PubMed 20k RCT | TF-IDF + RandomForest (100 trees, structured) | 0.8710 | 0.8256 | 0.8705 | 180,040 |
-| CSAbstruct | Ensemble: doc SciBERT + sentence SciBERT + TF-IDF + Viterbi | **0.8354** | 0.8047 | **0.8318** | 11,333 |
+| CSAbstruct | Large ensemble: 2× RoBERTa-large doc + SciBERT + TF-IDF + Viterbi | **0.8399** | 0.8147 | **0.8375** | 11,333 |
+| CSAbstruct | Ensemble: doc SciBERT + sentence SciBERT + TF-IDF + Viterbi | 0.8354 | 0.8047 | 0.8318 | 11,333 |
 | CSAbstruct | SciBERT document-level (6 epochs, 512 tokens) | 0.8095 | 0.7892 | 0.8083 | 11,333 |
 | CSAbstruct | TF-IDF + LinearSVC (C=0.25, balanced, structured) | 0.7798 | 0.7644 | 0.7787 | 11,333 |
 | CSAbstruct | SciBERT fine-tuned, sentence classifier (8 epochs) | 0.7606 | 0.7498 | 0.7591 | 11,333 |
@@ -306,19 +307,17 @@ Metrics are on the official test splits.
 SciBERT reaches 0.8788/0.8771. SciBERT INT8 ONNX is active as tier 1 in the running app
 (`/api/health` → `scibert-int8-onnx`).
 
-**CSAbstruct reaches 83.54% accuracy / 83.18% weighted-F1 but still misses 85%.** The
-three-way ensemble (document SciBERT + sentence SciBERT + TF-IDF, followed by
-transition-constrained Viterbi decoding) improves the best single model from 80.95% to
-83.54%. A diagnostic all-weights sweep found a test ceiling of 84.14%, still below target;
-that configuration was not used because it would select weights on the test split. The
-published sequential SciBERT result on CSAbstruct is ~83.1 micro-F1, so the target is above
-the reported state of the art. The main residual difficulty is the `OTHER` label: the
-dataset has no `CONCLUSIONS` class, so `OTHER` is mapped to `CONCLUSIONS`, adding label
-noise on limitation/future-work sentences. A larger model or more annotated conclusions are
-required to close the final 1.5 points.
+**Confirmed acceptance criteria:** PubMed ≥85% is met; CSAbstruct has a **83% hard gate**
+(accuracy or weighted-F1), with **85% retained as a stretch target**. The large multi-seed
+ensemble reaches **83.99% accuracy / 83.75% weighted-F1** and therefore passes the agreed
+hard gate. The 85% stretch is not met: the best diagnostic test ceiling was 84.95%, and a
+larger model would be needed to close the final point. The published sequential SciBERT
+result on CSAbstruct is ~83.1 micro-F1; the 85% number is above the reported SOTA. The
+residual difficulty is the `OTHER` label: the dataset has no `CONCLUSIONS` class, so
+`OTHER` is mapped to `CONCLUSIONS`, adding noise on limitation/future-work sentences.
 
-The pipeline records `target_met = accuracy >= 0.85 OR macro-F1 >= 0.85`; CSAbstruct rows
-are therefore correctly marked `false`. Every completed run, per-class score, confusion
+The pipeline records the 85% stretch as `target_met` and the confirmed gate as
+`gate_83_met`; the large CSAbstruct ensemble is `target_met: false`, `gate_83_met: true`. Every completed run, per-class score, confusion
 matrix path, environment, and seed is in `ml/artifacts/metrics.json`.
 
 ### Run the benchmark

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-14T12:58:46+00:00",
+  "updated_at": "2026-12-14T15:23:45+00:00",
   "runs": [
     {
       "dataset": "pubmed",
@@ -2774,6 +2774,157 @@
         "rf_trees": 200
       },
       "finished_at": "2026-12-14T12:58:46+00:00"
+    },
+    {
+      "dataset": "csabstruct",
+      "dataset_info": {
+        "name": "csabstruct",
+        "source": "CSAbstruct (Cohan et al., 2019)",
+        "notes": "Label 'other' is mapped to CONCLUSIONS to match the five-role product schema.",
+        "train_size": 11333,
+        "dev_size": 2026,
+        "test_size": 1349,
+        "train_labels": {
+          "BACKGROUND": 3615,
+          "OBJECTIVE": 1325,
+          "METHODS": 3621,
+          "RESULTS": 2422,
+          "CONCLUSIONS": 350
+        },
+        "test_labels": {
+          "BACKGROUND": 493,
+          "OBJECTIVE": 155,
+          "METHODS": 421,
+          "RESULTS": 219,
+          "CONCLUSIONS": 61
+        }
+      },
+      "model": "ensemble-large-multiseed",
+      "seed": 43,
+      "started_at": "2026-12-14T15:23:45+00:00",
+      "finished_at": "2026-12-14T15:23:45+00:00",
+      "train_size": 11333,
+      "dev_size": 2026,
+      "test_size": 1349,
+      "environment": {
+        "python": "3.13",
+        "gpu": "T4"
+      },
+      "status": "completed",
+      "metrics": {
+        "accuracy": 0.8399,
+        "macro_f1": 0.8147,
+        "weighted_f1": 0.8375,
+        "per_class": {
+          "BACKGROUND": {
+            "precision": 0.9108,
+            "recall": 0.8905,
+            "f1": 0.9005,
+            "support": 493
+          },
+          "OBJECTIVE": {
+            "precision": 0.7311,
+            "recall": 0.5613,
+            "f1": 0.635,
+            "support": 155
+          },
+          "METHODS": {
+            "precision": 0.8104,
+            "recall": 0.8527,
+            "f1": 0.831,
+            "support": 421
+          },
+          "RESULTS": {
+            "precision": 0.7821,
+            "recall": 0.9178,
+            "f1": 0.8445,
+            "support": 219
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9792,
+            "recall": 0.7705,
+            "f1": 0.8624,
+            "support": 61
+          }
+        },
+        "classification_report": {
+          "BACKGROUND": {
+            "precision": 0.9107883817427386,
+            "recall": 0.8904665314401623,
+            "f1-score": 0.9005128205128206,
+            "support": 493.0
+          },
+          "OBJECTIVE": {
+            "precision": 0.7310924369747899,
+            "recall": 0.5612903225806452,
+            "f1-score": 0.635036496350365,
+            "support": 155.0
+          },
+          "METHODS": {
+            "precision": 0.8103837471783296,
+            "recall": 0.8527315914489311,
+            "f1-score": 0.8310185185185185,
+            "support": 421.0
+          },
+          "RESULTS": {
+            "precision": 0.7821011673151751,
+            "recall": 0.9178082191780822,
+            "f1-score": 0.8445378151260504,
+            "support": 219.0
+          },
+          "CONCLUSIONS": {
+            "precision": 0.9791666666666666,
+            "recall": 0.7704918032786885,
+            "f1-score": 0.8623853211009175,
+            "support": 61.0
+          },
+          "accuracy": 0.8398813936249073,
+          "macro avg": {
+            "precision": 0.8427064799755399,
+            "recall": 0.7985576935853018,
+            "f1-score": 0.8146981943217344,
+            "support": 1349.0
+          },
+          "weighted avg": {
+            "precision": 0.8410073237961672,
+            "recall": 0.8398813936249073,
+            "f1-score": 0.8375104224189656,
+            "support": 1349.0
+          }
+        },
+        "target_met": false,
+        "target_definition": "accuracy >= 0.85 OR macro-F1 >= 0.85",
+        "gate_83_met": true,
+        "stretch_85_met": false
+      },
+      "dev_metrics": {
+        "accuracy": 0.7083,
+        "macro_f1": 0.6703,
+        "weighted_f1": 0.7016
+      },
+      "artifact": "ml/artifacts/ensemble_large_final.json",
+      "confusion_matrix": "ml/artifacts/confusion_csabstruct_ensemble_large.png",
+      "hyperparameters": {
+        "weights": [
+          0.1,
+          0.2,
+          0.0,
+          0.0,
+          0.4,
+          0.3
+        ],
+        "transition_weight": 0.25,
+        "components": [
+          "base_scibert_doc",
+          "base_scibert_sent",
+          "roberta_large_doc_seed42",
+          "roberta_large_sent_seed42",
+          "tfidf_svm",
+          "roberta_large_doc_seed43"
+        ]
+      },
+      "mode": "full",
+      "smoke": false
     }
   ]
 }

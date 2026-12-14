@@ -18,15 +18,16 @@ Transformers 5.24.1. Metrics are computed on the official test splits by
 | `scibert` (3 epochs, 64 tokens) | PubMed 20k RCT | 0.8788 | 0.8224 | 0.8771 | completed, target met |
 | `tfidf-rf` (100 trees, structured) | PubMed 20k RCT | 0.8710 | 0.8256 | 0.8705 | completed |
 | `scibert-doc` (6 epochs, 512 tokens) | CSAbstruct | 0.8095 | 0.7892 | 0.8083 | completed, below target |
-| `ensemble-doc-sent-tfidf` (+ Viterbi) | CSAbstruct | **0.8354** | 0.8047 | **0.8318** | completed, below target |
+| `ensemble-doc-sent-tfidf` (+ Viterbi) | CSAbstruct | 0.8354 | 0.8047 | 0.8318 | completed |
+| `ensemble-large-multiseed` (2× RoBERTa-large + SciBERT + TF-IDF) | CSAbstruct | **0.8399** | 0.8147 | **0.8375** | completed, 83% gate met |
 | `tfidf-svm` (C=0.25, balanced, structured) | CSAbstruct | 0.7798 | 0.7644 | 0.7787 | completed |
 | `scibert` (8 epochs, 128 tokens) | CSAbstruct | 0.7606 | 0.7498 | 0.7591 | completed |
 
-Published sequential SciBERT on CSAbstruct is ~83.1 micro-F1; the 85% target is above the
-reported state of the art. The three-way ensemble reaches 83.54% accuracy / 83.18%
-weighted-F1, still below target. The dataset has no `CONCLUSIONS` label, so `OTHER` is
+Confirmed gate: **83% hard gate**, with 85% retained as a stretch target. The large
+multi-seed ensemble reaches 83.99% accuracy / 83.75% weighted-F1 and passes the gate. The
+85% stretch is not met; published sequential SciBERT on CSAbstruct is ~83.1 micro-F1. The dataset has no `CONCLUSIONS` label, so `OTHER` is
 mapped to `CONCLUSIONS` for the product's five-role schema, adding label noise. The gap is
-recorded honestly in `metrics.json` (`target_met: false`).
+recorded honestly in `metrics.json` (`target_met: false`, `gate_83_met: true`).
 
 `metrics.json` contains every run with per-class precision/recall/F1, support, environment,
 seed, duration, and artifact paths. `benchmark_table.md` is the latest completed run per

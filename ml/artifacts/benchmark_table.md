@@ -1,6 +1,7 @@
 | Dataset | Model | Accuracy | Macro-F1 | Weighted-F1 | Train samples | Artifact |
 |---|---|---:|---:|---:|---:|---|
 | csabstruct | ensemble-doc-sent-tfidf | 0.8354 | 0.8047 | 0.8318 | 11,333 | `ml/artifacts/ensemble_csabstruct.json` |
+| csabstruct | ensemble-large-multiseed | 0.8399 | 0.8147 | 0.8375 | 11,333 | `ml/artifacts/ensemble_large_final.json` |
 | csabstruct | scibert | 0.7606 | 0.7498 | 0.7591 | 11,333 | `ml/artifacts/scibert_csabstruct` |
 | csabstruct | scibert-doc | 0.8095 | 0.7892 | 0.8083 | 11,333 | `ml/artifacts/scibert_doc_csabstruct` |
 | csabstruct | tfidf-svm | 0.7798 | 0.7644 | 0.7787 | 11,333 | `ml/artifacts/tfidf_svm_csabstruct.joblib` |

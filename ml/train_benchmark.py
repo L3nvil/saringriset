@@ -477,7 +477,7 @@ def train_scibert(
         "report_to": [],
         "seed": args.seed,
         "data_seed": args.seed,
-        "fp16": use_cuda,
+        "fp16": use_cuda and getattr(args, "fp16", True),
         "use_cpu": not use_cuda,
         "dataloader_num_workers": 0,
         "remove_unused_columns": False,
@@ -677,7 +677,7 @@ def _training_arguments(
         "report_to": [],
         "seed": args.seed,
         "data_seed": args.seed,
-        "fp16": use_cuda,
+        "fp16": use_cuda and getattr(args, "fp16", True),
         "use_cpu": not use_cuda,
         "dataloader_num_workers": 0,
         "remove_unused_columns": False,
@@ -856,6 +856,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--max-train-samples", type=int, default=None)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
+    parser.add_argument("--no-fp16", action="store_false", dest="fp16", help="Disable FP16 (needed by DeBERTa-v3 on some stack versions).")
     parser.add_argument("--logging-steps", type=int, default=100)
     parser.add_argument("--smoke", action="store_true", help="Deprecated alias for --mode smoke.")
     parser.add_argument("--no-download", action="store_true")

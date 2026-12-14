@@ -335,10 +335,10 @@ uv tool install google-colab-cli
 colab sessions          # follow the OAuth URL; paste the authorization code
 ```
 
-Provision an A100 and run the full pipeline:
+Provision a GPU and run the full pipeline:
 
 ```bash
-colab new -s saringriset --gpu A100
+colab new -s saringriset --gpu A100   # use --gpu T4 if A100 is unavailable
 colab exec -s saringriset -f ml/colab_train.py
 colab download -s saringriset /content/saringriset_artifacts.zip ./colab-artifacts.zip
 colab stop -s saringriset
@@ -346,7 +346,13 @@ colab stop -s saringriset
 
 `ml/colab_train.py` clones this public repository, installs missing packages, trains SciBERT
 on PubMed + CSAbstruct, exports each checkpoint to INT8 ONNX, writes
-`metrics.json`/`benchmark_table.md`, and packages the artifacts.
+`metrics.json`/`benchmark_table.md`, and packages the artifacts. The default T4 settings are
+`batch=32`, `max_length=96`, `epochs=3`; expect roughly **1.5–3 hours on T4** and
+**45–90 minutes on A100**. A100 allocation depends on your Colab plan; T4 is sufficient.
+
+`ml/colab_train.py` does not downgrade the GPU-enabled PyTorch that Colab provides. It uses
+the runtime's Transformers version; the training loop is compatible with both the pinned
+4.47 API (`processing_class`) and newer Colab images.
 
 Extract the ZIP into the repository, then restart the backend:
 

@@ -18,6 +18,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent          # backend/ (local) or
 REPO_ROOT = BASE_DIR if (BASE_DIR / "ml").exists() else BASE_DIR.parent
 DEFAULT_ARTIFACTS_DIR = REPO_ROOT / "ml" / "artifacts"
 
+# Local development convenience: read the repository `.env` without overriding
+# real process/container environment variables.  Docker Compose passes values
+# explicitly, so `override=False` keeps container config authoritative.
+try:  # python-dotenv is an explicit backend dependency
+    from dotenv import load_dotenv
+
+    load_dotenv(REPO_ROOT / ".env", override=False)
+except Exception:  # pragma: no cover - optional during minimal tooling
+    pass
+
 
 def _env_str(name: str, default: str = "") -> str:
     value = os.getenv(name, default)

@@ -688,7 +688,7 @@ export default function Home() {
         </section>
 
         {result && (
-          <div className="container-page pb-16">
+          <div className="mx-auto w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:px-8">
             <MatrixTable papers={result.papers} jobId={result.job_id} generatedAt={result.generated_at} />
           </div>
         )}

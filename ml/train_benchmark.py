@@ -238,9 +238,11 @@ def write_markdown_table(metrics_path: Path, output_path: Path) -> None:
     ]
     for (dataset, model), run in sorted(latest.items()):
         metrics = run["metrics"]
+        artifact = run.get("artifact", "")
+        artifact_display = f"`{artifact}`" if artifact and (REPO_ROOT / artifact).exists() else "— (regenerate)"
         lines.append(
             f"| {dataset} | {model} | {metrics['accuracy']:.4f} | {metrics['macro_f1']:.4f} | "
-            f"{metrics['weighted_f1']:.4f} | {run['train_size']:,} | `{run.get('artifact', '')}` |"
+            f"{metrics['weighted_f1']:.4f} | {run['train_size']:,} | {artifact_display} |"
         )
     lines.append("")
     lines.append(

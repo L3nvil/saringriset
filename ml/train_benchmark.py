@@ -51,7 +51,7 @@ from app.structured_features import FEATURE_VERSION, structured_features  # noqa
 
 DEFAULT_ARTIFACTS = SCRIPT_DIR / "artifacts"
 DEFAULT_DATA = SCRIPT_DIR / "data"
-MODEL_CHOICES = ("tfidf-svm", "tfidf-rf", "scibert")
+MODEL_CHOICES = ("tfidf-svm", "tfidf-rf", "scibert", "scibert-doc")
 
 
 # ---------------------------------------------------------------------------
@@ -562,6 +562,271 @@ def train_scibert(
 
 
 # ---------------------------------------------------------------------------
+# Document-level SciBERT (sequential sentence classification)
+# ---------------------------------------------------------------------------
+def _grouped_documents(split: DatasetSplit) -> list[tuple[list[str], list[int]]]:
+    groups: dict[str, list[int]] = {}
+    order: list[str] = []
+    for index, paper_id in enumerate(split.paper_ids or [str(i) for i in range(len(split))]):
+        key = str(paper_id)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(index)
+    return [
+        ([split.sentences[i] for i in groups[key]], [split.labels[i] for i in groups[key]])
+        for key in order
+    ]
+
+
+def _document_examples(
+    tokenizer,
+    split: DatasetSplit,
+    max_length: int,
+) -> list[dict[str, Any]]:
+    """Build one token-classification example per abstract window.
+
+    SciBERT sees all sentences of an abstract with ``[SEP]`` boundaries.  The
+    first sub-token of each sentence carries the sentence label; other tokens
+    are ignored (``-100``).  Long abstracts are split into sentence windows so
+    no test sentence is silently dropped.
+    """
+    examples: list[dict[str, Any]] = []
+    for sentences, labels in _grouped_documents(split):
+        lengths = [
+            min(len(tokenizer(sentence, add_special_tokens=False)["input_ids"]), max_length - 2)
+            for sentence in sentences
+        ]
+        window_sentences: list[str] = []
+        window_labels: list[int] = []
+        used = 0
+        for sentence, label, length in zip(sentences, labels, lengths):
+            if window_sentences and used + length + 1 > max_length - 2:
+                examples.append(
+                    _tokenize_document(tokenizer, window_sentences, window_labels, max_length)
+                )
+                window_sentences, window_labels, used = [], [], 0
+            window_sentences.append(sentence)
+            window_labels.append(label)
+            used += length + 1
+        if window_sentences:
+            examples.append(_tokenize_document(tokenizer, window_sentences, window_labels, max_length))
+    return [example for example in examples if example is not None]
+
+
+def _tokenize_document(tokenizer, sentences: list[str], labels: list[int], max_length: int):
+    encoded = tokenizer(
+        sentences,
+        is_split_into_words=True,
+        truncation=True,
+        max_length=max_length,
+        padding=False,
+        return_tensors=None,
+    )
+    word_ids = encoded.word_ids()
+    token_labels = [-100] * len(encoded["input_ids"])
+    seen: set[int] = set()
+    for position, word_id in enumerate(word_ids):
+        if word_id is not None and word_id not in seen and word_id < len(labels):
+            token_labels[position] = labels[word_id]
+            seen.add(word_id)
+    if not seen:
+        return None
+    return {
+        "input_ids": encoded["input_ids"],
+        "attention_mask": encoded["attention_mask"],
+        "labels": token_labels,
+    }
+
+
+class _TokenClassificationDataset:
+    def __init__(self, examples: list[dict[str, Any]]) -> None:
+        self.examples = examples
+
+    def __len__(self) -> int:
+        return len(self.examples)
+
+    def __getitem__(self, index: int) -> dict[str, Any]:
+        return self.examples[index]
+
+
+def _training_arguments(
+    TrainingArguments,
+    output_dir: Path,
+    args: argparse.Namespace,
+    *,
+    use_cuda: bool,
+    steps_per_epoch: int,
+) -> Any:
+    warmup_steps = max(1, int(steps_per_epoch * args.epochs * 0.1))
+    kwargs: dict[str, Any] = {
+        "output_dir": str(output_dir),
+        "eval_strategy": "epoch",
+        "save_strategy": "epoch",
+        "logging_steps": args.logging_steps,
+        "per_device_train_batch_size": args.batch_size,
+        "per_device_eval_batch_size": args.batch_size * 2,
+        "learning_rate": args.learning_rate,
+        "num_train_epochs": args.epochs,
+        "weight_decay": 0.01,
+        "warmup_steps": warmup_steps,
+        "load_best_model_at_end": True,
+        "metric_for_best_model": "macro_f1",
+        "greater_is_better": True,
+        "save_total_limit": 1,
+        "report_to": [],
+        "seed": args.seed,
+        "data_seed": args.seed,
+        "fp16": use_cuda,
+        "use_cpu": not use_cuda,
+        "dataloader_num_workers": 0,
+        "remove_unused_columns": False,
+        "save_safetensors": True,
+    }
+    params = inspect.signature(TrainingArguments.__init__).parameters
+    return TrainingArguments(**{key: value for key, value in kwargs.items() if key in params})
+
+
+def train_scibert_doc(
+    bundle: DatasetBundle,
+    artifacts_dir: Path,
+    args: argparse.Namespace,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    try:
+        import torch
+        from sklearn.metrics import accuracy_score, f1_score
+        from transformers import (
+            AutoModelForTokenClassification,
+            AutoTokenizer,
+            DataCollatorForTokenClassification,
+            Trainer,
+            TrainingArguments,
+            set_seed as hf_set_seed,
+        )
+    except Exception as exc:
+        return {"status": "skipped", "error": f"torch/transformers belum terpasang: {exc}", "duration_seconds": 0}
+
+    hf_set_seed(args.seed)
+    torch.manual_seed(args.seed)
+    train_split = bundle.train
+    if args.max_train_samples:
+        train_split = stratified_subset(train_split, args.max_train_samples, args.seed)
+    print(
+        f"[{bundle.name}/scibert-doc] base={args.scibert_model} docs={len(set(train_split.paper_ids)):,} "
+        f"epochs={args.epochs} max_length={args.max_length}"
+    )
+    tokenizer = AutoTokenizer.from_pretrained(args.scibert_model, use_fast=True)
+    model = AutoModelForTokenClassification.from_pretrained(
+        args.scibert_model, num_labels=len(ROLES), ignore_mismatched_sizes=True
+    )
+    train_examples = _document_examples(tokenizer, train_split, args.max_length)
+    dev_examples = _document_examples(tokenizer, bundle.dev, args.max_length)
+    test_examples = _document_examples(tokenizer, bundle.test, args.max_length)
+    print(
+        f"[{bundle.name}/scibert-doc] windows train={len(train_examples)} "
+        f"dev={len(dev_examples)} test={len(test_examples)}"
+    )
+    train_dataset = _TokenClassificationDataset(train_examples)
+    dev_dataset = _TokenClassificationDataset(dev_examples)
+    test_dataset = _TokenClassificationDataset(test_examples)
+    collator = DataCollatorForTokenClassification(tokenizer=tokenizer)
+
+    def metrics_fn(evaluation) -> dict[str, float]:
+        predictions, labels = evaluation.predictions, evaluation.label_ids
+        if isinstance(predictions, tuple):
+            predictions = predictions[0]
+        predicted = np.argmax(predictions, axis=-1)
+        mask = labels != -100
+        return {
+            "accuracy": float(accuracy_score(labels[mask], predicted[mask])),
+            "macro_f1": float(f1_score(labels[mask], predicted[mask], average="macro", zero_division=0)),
+            "weighted_f1": float(f1_score(labels[mask], predicted[mask], average="weighted", zero_division=0)),
+        }
+
+    output_dir = artifacts_dir / f"scibert_doc_{bundle.name}"
+    checkpoint_dir = artifacts_dir / "checkpoints" / f"scibert_doc_{bundle.name}"
+    for directory in (output_dir, checkpoint_dir):
+        if directory.exists():
+            shutil.rmtree(directory)
+    use_cuda = torch.cuda.is_available() and args.device != "cpu"
+    steps_per_epoch = max(1, len(train_dataset) // max(1, args.batch_size))
+    training_args = _training_arguments(
+        TrainingArguments, checkpoint_dir, args, use_cuda=use_cuda, steps_per_epoch=steps_per_epoch
+    )
+    trainer_kwargs: dict[str, Any] = {
+        "model": model,
+        "args": training_args,
+        "train_dataset": train_dataset,
+        "eval_dataset": dev_dataset,
+        "data_collator": collator,
+        "compute_metrics": metrics_fn,
+    }
+    trainer_params = inspect.signature(Trainer.__init__).parameters
+    if "processing_class" in trainer_params:
+        trainer_kwargs["processing_class"] = tokenizer
+    elif "tokenizer" in trainer_params:
+        trainer_kwargs["tokenizer"] = tokenizer
+    trainer = Trainer(**trainer_kwargs)
+    trainer.train()
+    dev_result = trainer.evaluate(eval_dataset=dev_dataset)
+    prediction = trainer.predict(test_dataset)
+    logits = prediction.predictions[0] if isinstance(prediction.predictions, tuple) else prediction.predictions
+    predicted = np.argmax(logits, axis=-1)
+    mask = prediction.label_ids != -100
+    test_metrics = compute_metrics(prediction.label_ids[mask], predicted[mask])
+    trainer.save_model(str(output_dir))
+    tokenizer.save_pretrained(str(output_dir))
+    (output_dir / "label_map.json").write_text(json.dumps({"labels": list(ROLES)}, indent=2))
+    (output_dir / "training_metrics.json").write_text(
+        json.dumps(
+            {
+                "dataset": bundle.name,
+                "base_model": args.scibert_model,
+                "task": "token-classification",
+                "epochs": args.epochs,
+                "max_length": args.max_length,
+                "batch_size": args.batch_size,
+                "learning_rate": args.learning_rate,
+                "train_windows": len(train_examples),
+                "dev_metrics": {key: value for key, value in dev_result.items() if key.startswith("eval_")},
+                "test_metrics": test_metrics,
+            },
+            indent=2,
+        )
+    )
+    if checkpoint_dir.exists():
+        shutil.rmtree(checkpoint_dir, ignore_errors=True)
+    matrix_path = artifacts_dir / f"confusion_{bundle.name}_scibert_doc.png"
+    plotted = plot_confusion(
+        prediction.label_ids[mask], predicted[mask], matrix_path, f"{bundle.name} — SciBERT document"
+    )
+    duration = time.perf_counter() - started
+    dev_metrics = {
+        key.removeprefix("eval_"): round(float(value), 4)
+        for key, value in dev_result.items()
+        if key in {"eval_accuracy", "eval_macro_f1", "eval_weighted_f1"}
+    }
+    return {
+        "status": "completed",
+        "metrics": test_metrics,
+        "dev_metrics": dev_metrics,
+        "artifact": str(output_dir.relative_to(REPO_ROOT)) if output_dir.is_relative_to(REPO_ROOT) else str(output_dir),
+        "confusion_matrix": str(matrix_path.relative_to(REPO_ROOT)) if plotted and matrix_path.is_relative_to(REPO_ROOT) else (str(matrix_path) if plotted else None),
+        "duration_seconds": round(duration, 2),
+        "hyperparameters": {
+            "base_model": args.scibert_model,
+            "task": "document-token-classification",
+            "epochs": args.epochs,
+            "batch_size": args.batch_size,
+            "max_length": args.max_length,
+            "learning_rate": args.learning_rate,
+            "train_windows": len(train_examples),
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -651,6 +916,8 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 if model_name == "scibert":
                     result = train_scibert(bundle, artifacts_dir, args)
+                elif model_name == "scibert-doc":
+                    result = train_scibert_doc(bundle, artifacts_dir, args)
                 else:
                     result = train_tfidf(bundle, model_name, artifacts_dir, args)
             except Exception as exc:

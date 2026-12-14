@@ -61,6 +61,7 @@ def requirements(workspace: Path) -> None:
         "onnx": "onnx",
         "onnxruntime": "onnxruntime",
         "joblib": "joblib",
+        "scipy": "scipy",
     }
     missing: list[str] = []
     for module, package in checks.items():
@@ -173,7 +174,11 @@ def main(argv: list[str] | None = None) -> int:
             model_dir = artifacts / f"scibert_{dataset}"
             if not (model_dir / "config.json").exists():
                 continue
-            output_name = "scibert_int8.onnx" if dataset == "pubmed" else f"scibert_{dataset}_int8.onnx"
+            if dataset == "pubmed":
+                # Tier 1 default: backend/app/config.py looks for this bundle.
+                output = artifacts / "scibert_int8.onnx"
+            else:
+                output = artifacts / f"scibert_{dataset}_bundle" / "scibert_int8.onnx"
             run(
                 [
                     sys.executable,
@@ -181,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
                     "--model-dir",
                     str(model_dir),
                     "--output",
-                    str(artifacts / output_name),
+                    str(output),
                     "--max-length",
                     "128",
                 ],

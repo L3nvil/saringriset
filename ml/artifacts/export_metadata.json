@@ -1,0 +1,29 @@
+{
+  "exported_at": "2026-12-14T09:15:56+00:00",
+  "source_checkpoint": "ml/artifacts/scibert_pubmed",
+  "onnx_file": "scibert_int8.onnx",
+  "quantization": "dynamic-int8",
+  "exporter": "legacy",
+  "opset": 17,
+  "max_length": 128,
+  "labels": [
+    "BACKGROUND",
+    "OBJECTIVE",
+    "METHODS",
+    "RESULTS",
+    "CONCLUSIONS"
+  ],
+  "size_mb": 105.61,
+  "validation": {
+    "top1_agreement": 1.0,
+    "max_abs_diff": 0.16665279865264893,
+    "sample_predictions": [
+      "BACKGROUND",
+      "RESULTS"
+    ]
+  },
+  "runtime": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130"
+  }
+}

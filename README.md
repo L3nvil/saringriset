@@ -266,8 +266,11 @@ PubMed-RCT and CSAbstruct repositories.
 1. **TF-IDF + LinearSVC** — word 1–2 grams + 23 document-structure features
    (relative position, position buckets, length, rhetorical cues, statistics cues).
 2. **TF-IDF + RandomForest** — same feature representation, 100–200 trees.
-3. **SciBERT** — `allenai/scibert_scivocab_uncased` fine-tuned on GPU, exported to
-   INT8 ONNX.
+3. **SciBERT sentence classifier** — `allenai/scibert_scivocab_uncased` fine-tuned on GPU,
+   exported to INT8 ONNX.
+4. **SciBERT document-level** — the whole abstract is tokenized with `[SEP]` boundaries and
+   sentence labels are read from each sentence's first token. This is the best CSAbstruct
+   model because it sees neighbouring sentences.
 
 The document-structure features are shared between training and API inference via
 `backend/app/structured_features.py`, so benchmark and production use the exact same inputs.
@@ -280,19 +283,27 @@ Metrics are on the official test splits.
 | Dataset | Model | Accuracy | Macro-F1 | Weighted-F1 | Train size |
 |---|---|---:|---:|---:|---:|
 | PubMed 20k RCT | TF-IDF + LinearSVC (C=0.25, balanced, structured) | **0.8856** | 0.8356 | **0.8849** | 180,040 |
+| PubMed 20k RCT | SciBERT fine-tuned, sentence classifier | 0.8788 | 0.8224 | 0.8771 | 180,040 |
 | PubMed 20k RCT | TF-IDF + RandomForest (100 trees, structured) | 0.8710 | 0.8256 | 0.8705 | 180,040 |
-| PubMed 20k RCT | TF-IDF + LinearSVC (C=1.0, no class weights) | 0.8799 | 0.8281 | 0.8784 | 180,040 |
-| CSAbstruct | TF-IDF + LinearSVC (C=0.25, balanced, structured) | 0.7287 | 0.7388 | 0.7293 | 11,333 |
+| CSAbstruct | SciBERT document-level (6 epochs, 512 tokens) | **0.8095** | 0.7892 | **0.8083** | 11,333 |
+| CSAbstruct | TF-IDF + LinearSVC (C=0.25, balanced, structured) | 0.7798 | 0.7644 | 0.7787 | 11,333 |
+| CSAbstruct | SciBERT fine-tuned, sentence classifier (8 epochs) | 0.7606 | 0.7498 | 0.7591 | 11,333 |
 
-The PubMed CPU model exceeds the **≥85% accuracy / weighted-F1** target and is bundled as
-`ml/artifacts/tfidf_svm_pubmed.joblib`. The API automatically loads it as tier 2.
+**PubMed exceeds the target**: accuracy 0.8856 and weighted-F1 0.8849 with the CPU model;
+SciBERT reaches 0.8788/0.8771. SciBERT INT8 ONNX is active as tier 1 in the running app
+(`/api/health` → `scibert-int8-onnx`).
 
-CSAbstruct and the full SciBERT fine-tune are GPU-bound. The repository includes the
-complete training and export path; use the Colab workflow below, then record the resulting
-row in `ml/artifacts/metrics.json` and this table. Do not claim SciBERT numbers until the
-artifacts exist. Published SciBERT results on these datasets are typically in the high 80s;
-the pipeline's target is `accuracy >= 0.85 OR macro-F1 >= 0.85`, recorded per run as
-`target_met`.
+**CSAbstruct does not reach 85%.** The best result is 0.8095 accuracy / 0.8083 weighted-F1
+with document-level SciBERT. This is above the sentence-BERT baseline but below the target.
+The published sequential SciBERT result on CSAbstruct is ~83.1 micro-F1, so 85 is above the
+reported state of the art for this dataset. The gap is documented rather than hidden. The
+main residual difficulty is the `OTHER` label: the dataset has no `CONCLUSIONS` class, so
+`OTHER` is mapped to `CONCLUSIONS`, which introduces label noise on limitation/future-work
+sentences. A larger/deeper model or more annotated conclusions are required to close it.
+
+The pipeline records `target_met = accuracy >= 0.85 OR macro-F1 >= 0.85`; CSAbstruct rows
+are therefore correctly marked `false`. Every completed run, per-class score, confusion
+matrix path, environment, and seed is in `ml/artifacts/metrics.json`.
 
 ### Run the benchmark
 
@@ -308,6 +319,10 @@ make benchmark-csabstruct
 
 # Both datasets, all models (SciBERT requires torch + GPU for practical runtime)
 make benchmark-full
+
+# Best CSAbstruct model: document-level context (GPU)
+python ml/train_benchmark.py --dataset csabstruct --models scibert-doc \
+    --epochs 6 --batch-size 8 --max-length 512
 ```
 
 Artifacts:
@@ -318,11 +333,10 @@ ml/artifacts/
 ├── benchmark_table.md              # latest completed run per dataset/model
 ├── confusion_pubmed_tfidf_svm.png
 ├── tfidf_svm_pubmed.joblib         # consumed by the API
-└── scibert_pubmed/                 # GPU checkpoint (Colab)
-    ├── config.json
-    ├── model.safetensors
-    ├── tokenizer.json
-    └── label_map.json
+├── scibert_int8.onnx               # GPU-trained tier 1 (Colab)
+├── confusion_*.png                 # PubMed + CSAbstruct test matrices
+├── scibert_pubmed/                 # PubMed checkpoint metadata
+└── scibert_doc_csabstruct/         # CSAbstruct document-level metadata
 ```
 
 The synthetic smoke artifacts use the same code path but are clearly marked
@@ -350,8 +364,8 @@ colab stop -s saringriset
 `ml/colab_train.py` clones this public repository, installs missing packages, trains SciBERT
 on PubMed + CSAbstruct, exports each checkpoint to INT8 ONNX, writes
 `metrics.json`/`benchmark_table.md`, and packages the artifacts. The default T4 settings are
-`batch=32`, `max_length=96`, `epochs=3`; expect roughly **1.5–3 hours on T4** and
-**45–90 minutes on A100**. A100 allocation depends on your Colab plan; T4 is sufficient.
+`batch=32`, `max_length=96`, `epochs=3`; expect roughly **45–75 minutes on T4** and
+**20–40 minutes on A100** for both datasets. A100 allocation depends on your Colab plan; T4 is sufficient.
 
 `ml/colab_train.py` does not downgrade the GPU-enabled PyTorch that Colab provides. It uses
 the runtime's Transformers version; the training loop is compatible with both the pinned

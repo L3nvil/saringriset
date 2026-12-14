@@ -84,7 +84,10 @@ class Settings:
         default_factory=lambda: _env_str("SESSION_HASH_SALT", "dev-only-session-salt")
     )
     admin_default_password: bool = field(
-        default_factory=lambda: _env_str("ADMIN_PASSWORD", "admin123") == "admin123"
+        default_factory=lambda: (
+            _env_str("ADMIN_PASSWORD", "admin123") == "admin123"
+            or _env_str("ADMIN_PASSWORD", "admin123").startswith("change-me")
+        )
     )
 
     # Commercial flow ------------------------------------------------------
@@ -165,9 +168,13 @@ class Settings:
         warnings: list[str] = []
         if self.admin_default_password:
             warnings.append("ADMIN_PASSWORD is still the default value")
-        if "dev-only" in self.admin_token_secret or len(self.admin_token_secret) < 24:
+        weak_markers = ("dev-only", "insecure", "change-me")
+        if (
+            len(self.admin_token_secret) < 24
+            or any(marker in self.admin_token_secret for marker in weak_markers)
+        ):
             warnings.append("ADMIN_TOKEN_SECRET/SECRET_KEY is weak")
-        if "dev-only" in self.session_hash_salt:
+        if any(marker in self.session_hash_salt for marker in weak_markers):
             warnings.append("SESSION_HASH_SALT is still the default value")
         return warnings
 

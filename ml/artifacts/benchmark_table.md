@@ -1,6 +1,9 @@
 | Dataset | Model | Accuracy | Macro-F1 | Weighted-F1 | Train samples | Artifact |
 |---|---|---:|---:|---:|---:|---|
-| csabstruct | tfidf-svm | 0.7287 | 0.7388 | 0.7293 | 11,333 | — (regenerate) |
+| csabstruct | scibert | 0.7606 | 0.7498 | 0.7591 | 11,333 | `ml/artifacts/scibert_csabstruct` |
+| csabstruct | scibert-doc | 0.8095 | 0.7892 | 0.8083 | 11,333 | `ml/artifacts/scibert_doc_csabstruct` |
+| csabstruct | tfidf-svm | 0.7798 | 0.7644 | 0.7787 | 11,333 | `ml/artifacts/tfidf_svm_csabstruct.joblib` |
+| pubmed | scibert | 0.8788 | 0.8224 | 0.8771 | 180,040 | `ml/artifacts/scibert_pubmed` |
 | pubmed | tfidf-rf | 0.8710 | 0.8256 | 0.8705 | 180,040 | — (regenerate) |
 | pubmed | tfidf-svm | 0.8856 | 0.8356 | 0.8849 | 180,040 | `ml/artifacts/tfidf_svm_pubmed.joblib` |
 

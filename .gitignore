@@ -27,6 +27,7 @@ ml/artifacts/*.onnx
 ml/artifacts/scibert*/
 ml/artifacts/*.joblib
 !ml/artifacts/tfidf_svm_pubmed.joblib
+!ml/artifacts/tfidf_svm_csabstruct.joblib
 !ml/artifacts/metrics.json
 !ml/artifacts/*.png
 

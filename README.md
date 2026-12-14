@@ -288,7 +288,8 @@ The document-structure features are shared between training and API inference vi
 
 ### Measured results in this checkout
 
-Environment: AMD Ryzen 5 6600H, 12 CPU threads, no GPU; Python 3.11; scikit-learn 1.6.1.
+Environment: TF-IDF rows on AMD Ryzen 5 6600H (12 CPU threads); SciBERT/ensemble rows on
+an NVIDIA T4 (torch 2.14.1+cu130, Transformers 5.24.1); Python 3.11 for CPU rows.
 Metrics are on the official test splits.
 
 | Dataset | Model | Accuracy | Macro-F1 | Weighted-F1 | Train size |

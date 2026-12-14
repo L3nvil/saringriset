@@ -72,6 +72,56 @@ def _label_map(model_dir: Path, model: Any) -> list[str]:
     return list(ROLES)
 
 
+def _export_float_onnx(
+    torch,
+    model,
+    inputs: tuple,
+    destination: Path,
+    input_names: list[str],
+    dynamic_axes: dict,
+    opset: int,
+) -> str:
+    """Export with the legacy exporter, falling back to the TorchDynamo path."""
+    try:
+        torch.onnx.export(
+            model,
+            inputs,
+            str(destination),
+            input_names=input_names,
+            output_names=["logits"],
+            dynamic_axes=dynamic_axes,
+            opset_version=opset,
+            do_constant_folding=True,
+            dynamo=False,
+        )
+        return "legacy"
+    except Exception as legacy_error:
+        destination.unlink(missing_ok=True)
+        try:
+            import onnxscript  # noqa: F401
+        except Exception as exc:
+            raise RuntimeError(
+                "Legacy ONNX exporter failed and onnxscript is missing for the Dynamo "
+                f"fallback. Legacy error: {legacy_error}"
+            ) from exc
+        try:
+            torch.onnx.export(
+                model,
+                inputs,
+                str(destination),
+                input_names=input_names,
+                output_names=["logits"],
+                dynamic_axes=dynamic_axes,
+                opset_version=opset,
+                dynamo=True,
+            )
+            return "dynamo"
+        except Exception as dynamo_error:
+            raise RuntimeError(
+                f"Both ONNX exporters failed. Legacy: {legacy_error}; Dynamo: {dynamo_error}"
+            ) from dynamo_error
+
+
 def export(
     model_dir: Path,
     output: Path,
@@ -121,21 +171,21 @@ def export(
 
     float_path = output.with_name(output.stem.replace("_int8", "_fp32") + ".onnx")
     _log(f"exporting float ONNX to {float_path}")
+    dynamic_axes = {
+        **{name: {0: "batch", 1: "sequence"} for name in input_names},
+        "logits": {0: "batch"},
+    }
     with torch.inference_mode():
-        torch.onnx.export(
+        exporter_mode = _export_float_onnx(
+            torch,
             model,
             tuple(inputs),
-            str(float_path),
-            input_names=input_names,
-            output_names=["logits"],
-            dynamic_axes={
-                **{name: {0: "batch", 1: "sequence"} for name in input_names},
-                "logits": {0: "batch"},
-            },
-            opset_version=opset,
-            do_constant_folding=True,
-            dynamo=False,
+            float_path,
+            input_names,
+            dynamic_axes,
+            opset,
         )
+    _log(f"float export used {exporter_mode} exporter")
 
     quantized_path = output if quantize else float_path
     if quantize:
@@ -201,6 +251,7 @@ def export(
         "source_checkpoint": str(model_dir),
         "onnx_file": quantized_path.name,
         "quantization": "dynamic-int8" if quantize else "none",
+        "exporter": exporter_mode,
         "opset": opset,
         "max_length": max_length,
         "labels": labels,

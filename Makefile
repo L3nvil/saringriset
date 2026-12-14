@@ -53,6 +53,9 @@ benchmark-pubmed: ## PubMed CPU benchmark (TF-IDF + SVM/RandomForest)
 benchmark-csabstruct: ## CSAbstruct CPU benchmark (TF-IDF + SVM/RandomForest)
 	$(PYTHON) ml/train_benchmark.py --dataset csabstruct --models tfidf-svm,tfidf-rf
 
+benchmark-csabstruct-doc: ## Best CSAbstruct model: document-level SciBERT (GPU)
+	$(PYTHON) ml/train_benchmark.py --dataset csabstruct --models scibert-doc --epochs 6 --batch-size 8 --max-length 512
+
 benchmark-full: ## Benchmark all models on both datasets (SciBERT needs GPU)
 	$(PYTHON) ml/train_benchmark.py --dataset both --models tfidf-svm,tfidf-rf,scibert
 

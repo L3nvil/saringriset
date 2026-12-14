@@ -136,7 +136,7 @@ make test
 # 25 passed
 
 make test-ml
-# 4 passed (dataset parsing, metrics, TF-IDF training smoke)
+# 5 passed (dataset parsing, CSAbstruct IDs, metrics, TF-IDF smoke)
 ```
 
 The backend suite covers PDF parsing and page anchors, Indonesian detection, sentence

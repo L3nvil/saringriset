@@ -41,3 +41,7 @@ ml/artifacts/*.joblib
 
 # Generated samples
 backend/tests/samples/
+
+# Colab artifact archives
+colab-artifacts.zip
+saringriset_scibert_artifacts.zip

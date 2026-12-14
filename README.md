@@ -134,9 +134,12 @@ Run tests:
 ```bash
 make test
 # 25 passed
+
+make test-ml
+# 4 passed (dataset parsing, metrics, TF-IDF training smoke)
 ```
 
-The test suite covers PDF parsing and page anchors, Indonesian detection, sentence
+The backend suite covers PDF parsing and page anchors, Indonesian detection, sentence
 splitting, heuristic distributions, batch upload, consent enforcement, free-quota paywall,
 atomic credits, code redemption (including reuse rejection), XLSX/DOCX content, job
 ownership, admin auth, usage/revenue stats, and UU PDP deletion.

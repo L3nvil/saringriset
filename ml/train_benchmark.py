@@ -396,6 +396,27 @@ class _TokenizedDataset:
         return item
 
 
+def _contextualized(split: DatasetSplit) -> DatasetSplit:
+    """Prefix/append neighboring sentences so a sentence classifier sees context."""
+    groups: dict[str, list[int]] = {}
+    order: list[str] = []
+    for index, paper_id in enumerate(split.paper_ids or [str(i) for i in range(len(split))]):
+        key = str(paper_id)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(index)
+    sentences = [""] * len(split)
+    for key in order:
+        indices = groups[key]
+        for position, index in enumerate(indices):
+            previous = split.sentences[indices[position - 1]] if position > 0 else ""
+            following = split.sentences[indices[position + 1]] if position + 1 < len(indices) else ""
+            parts = [part for part in (previous, split.sentences[index], following) if part]
+            sentences[index] = " [SEP] ".join(parts)
+    return DatasetSplit(sentences=sentences, labels=list(split.labels), paper_ids=list(split.paper_ids))
+
+
 def train_scibert(
     bundle: DatasetBundle,
     artifacts_dir: Path,
@@ -425,9 +446,16 @@ def train_scibert(
     train_split = bundle.train
     if args.max_train_samples:
         train_split = stratified_subset(train_split, args.max_train_samples, args.seed)
+    dev_split = bundle.dev
+    test_split = bundle.test
+    if getattr(args, "context", False):
+        train_split = _contextualized(train_split)
+        dev_split = _contextualized(dev_split)
+        test_split = _contextualized(test_split)
     print(
         f"[{bundle.name}/scibert] base={args.scibert_model} train={len(train_split):,} "
-        f"epochs={args.epochs} device={'cuda' if torch.cuda.is_available() else 'cpu'}"
+        f"context={bool(getattr(args, 'context', False))} epochs={args.epochs} "
+        f"device={'cuda' if torch.cuda.is_available() else 'cpu'}"
     )
 
     tokenizer = AutoTokenizer.from_pretrained(args.scibert_model, use_fast=True)
@@ -440,8 +468,8 @@ def train_scibert(
     model = model.float()
 
     train_dataset = _TokenizedDataset(train_split.sentences, train_split.labels, tokenizer, args.max_length)
-    dev_dataset = _TokenizedDataset(bundle.dev.sentences, bundle.dev.labels, tokenizer, args.max_length)
-    test_dataset = _TokenizedDataset(bundle.test.sentences, bundle.test.labels, tokenizer, args.max_length)
+    dev_dataset = _TokenizedDataset(dev_split.sentences, dev_split.labels, tokenizer, args.max_length)
+    test_dataset = _TokenizedDataset(test_split.sentences, test_split.labels, tokenizer, args.max_length)
     collator = DataCollatorWithPadding(tokenizer=tokenizer)
 
     def metrics_fn(evaluation) -> dict[str, float]:
@@ -508,7 +536,7 @@ def train_scibert(
     dev_result = trainer.evaluate(eval_dataset=dev_dataset)
     prediction = trainer.predict(test_dataset)
     test_pred = np.argmax(prediction.predictions, axis=-1)
-    test_metrics = compute_metrics(np.asarray(bundle.test.labels), test_pred)
+    test_metrics = compute_metrics(np.asarray(test_split.labels), test_pred)
 
     trainer.save_model(str(output_dir))
     tokenizer.save_pretrained(str(output_dir))
@@ -534,7 +562,7 @@ def train_scibert(
 
     matrix_path = artifacts_dir / f"confusion_{bundle.name}_scibert.png"
     plotted = plot_confusion(
-        np.asarray(bundle.test.labels),
+        np.asarray(test_split.labels),
         test_pred,
         matrix_path,
         f"{bundle.name} — SciBERT",
@@ -559,6 +587,7 @@ def train_scibert(
             "max_length": args.max_length,
             "learning_rate": args.learning_rate,
             "train_size": len(train_split),
+            "context": bool(getattr(args, "context", False)),
         },
     }
 
@@ -863,6 +892,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-train-samples", type=int, default=None)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--no-fp16", action="store_false", dest="fp16", help="Disable FP16 (needed by DeBERTa-v3 on some stack versions).")
+    parser.add_argument("--context", action="store_true", help="Sentence classifier sees previous and next sentence (for sentence-level SciBERT).")
     parser.add_argument("--logging-steps", type=int, default=100)
     parser.add_argument("--smoke", action="store_true", help="Deprecated alias for --mode smoke.")
     parser.add_argument("--no-download", action="store_true")

@@ -584,3 +584,159 @@ def test_missing_session_header_is_rejected(client):
     response = client.get("/api/credits")
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "SESSION_REQUIRED"
+
+
+# ---------------------------------------------------------------------------
+# Security hardening (cloudflare/security-audit-skill)
+# ---------------------------------------------------------------------------
+def test_admin_password_header_rate_limited_and_xff_spoof_resistant(client):
+    from app.rate_limit import reset_all_limiters
+
+    reset_all_limiters()
+    try:
+        # Attacker rotates leftmost X-Forwarded-For while proxy appends real peer IP on the right.
+        for attempt in range(8):
+            res = client.get(
+                "/api/admin/stats",
+                headers={
+                    "X-Admin-Password": f"wrong-{attempt}",
+                    "X-Forwarded-For": f"198.51.100.{attempt + 1}, 203.0.113.42",
+                },
+            )
+            assert res.status_code == 401
+        blocked = client.get(
+            "/api/admin/stats",
+            headers={
+                "X-Admin-Password": "test-admin-password",
+                "X-Forwarded-For": "198.51.100.250, 203.0.113.42",
+            },
+        )
+        assert blocked.status_code == 429
+        assert blocked.json()["detail"]["code"] == "ADMIN_RATE_LIMIT"
+        assert int(blocked.headers["retry-after"]) >= 1
+    finally:
+        reset_all_limiters()
+
+
+def test_redeem_rate_limit_blocks_brute_force(client):
+    from app.config import settings
+    from app.rate_limit import reset_all_limiters
+
+    reset_all_limiters()
+    session_id = _new_session()
+    try:
+        for idx in range(settings.redeem_rate_limit):
+            res = client.post(
+                "/api/credits/redeem",
+                headers={**session_headers(session_id), "X-Forwarded-For": "203.0.113.77"},
+                json={"code": f"SR-BAD{idx:01d}-XXXX"},
+            )
+            assert res.status_code == 400
+        blocked = client.post(
+            "/api/credits/redeem",
+            headers={**session_headers(session_id), "X-Forwarded-For": "203.0.113.77"},
+            json={"code": "SR-LAST-XXXX"},
+        )
+        assert blocked.status_code == 429
+        assert blocked.json()["detail"]["code"] == "REDEEM_RATE_LIMIT"
+    finally:
+        reset_all_limiters()
+
+
+def test_security_headers_job_id_validation_and_csv_formula_guard(client):
+    from app.routers.admin import _csv_safe
+
+    health = client.get("/api/health")
+    assert health.headers.get("x-request-id")
+    assert "default-src 'none'" in health.headers.get("content-security-policy", "")
+    assert health.headers.get("x-frame-options") == "DENY"
+
+    bad_job = client.get("/api/jobs/../../etc/passwd", headers=session_headers(_new_session()))
+    assert bad_job.status_code == 404
+
+    assert _csv_safe("=HYPERLINK(\"http://evil\")").startswith("'")
+    assert _csv_safe("+1+1").startswith("'")
+    assert _csv_safe("normal_text") == "normal_text"
+
+
+# ---------------------------------------------------------------------------
+# PDF two-column parsing, DOI & upgraded exports (anthropics/skills)
+# ---------------------------------------------------------------------------
+def test_two_column_pdf_reading_order_and_doi_extraction():
+    import fitz
+
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    # Full-width top header with DOI
+    page.insert_textbox(
+        fitz.Rect(40, 35, 555, 110),
+        "Automated Two-Column Extractive Triage Study\n"
+        "A. Wijaya, B. Santoso (2026) doi: 10.1234/saringriset.2026.01",
+        fontsize=11,
+    )
+    # Deliberately insert right column FIRST in PDF stream to test spatial reordering.
+    page.insert_textbox(
+        fitz.Rect(310, 140, 555, 290),
+        "Methods\n"
+        "We conducted a randomized controlled trial across 160 Indonesian students over eight weeks.",
+        fontsize=10,
+    )
+    page.insert_textbox(
+        fitz.Rect(310, 310, 555, 460),
+        "Results\n"
+        "Screening accuracy reached 91.5% with significant time savings (p < 0.001) versus manual review.",
+        fontsize=10,
+    )
+    # Left column inserted AFTER right column in stream
+    page.insert_textbox(
+        fitz.Rect(40, 140, 285, 290),
+        "Introduction\n"
+        "Previous studies have shown that manual literature screening is slow and error-prone.",
+        fontsize=10,
+    )
+    page.insert_textbox(
+        fitz.Rect(40, 310, 285, 460),
+        "Objective\n"
+        "This study aimed to measure extractive classification speed in bilingual academic journals.",
+        fontsize=10,
+    )
+    raw = doc.tobytes()
+    doc.close()
+
+    parsed = parse_pdf_bytes(raw, "two-col.pdf")
+    assert parsed.doi == "10.1234/saringriset.2026.01"
+    texts = [s.text for s in parsed.sentences]
+    left_pos = next(i for i, t in enumerate(texts) if "Previous studies have shown" in t)
+    right_pos = next(i for i, t in enumerate(texts) if "randomized controlled trial" in t)
+    assert left_pos < right_pos, f"Expected left column before right column, got {texts}"
+
+
+def test_xlsx_summary_formulas_and_docx_layout(client, sample_pdf):
+    from docx.oxml.ns import qn
+
+    session_id = _new_session()
+    analysis = upload_files(client, [sample_pdf], session_id)
+    assert analysis.status_code == 200
+    papers = analysis.json()["papers"]
+
+    xlsx = client.post("/api/export/xlsx", headers=session_headers(session_id), json={"papers": papers})
+    assert xlsx.status_code == 200
+    wb = load_workbook(io.BytesIO(xlsx.content))
+    ws = wb["Literature Matrix"]
+    assert ws.auto_filter.ref == "A4:I5"
+    # Row 6 is the dynamic formula summary row
+    assert str(ws["B6"].value).startswith('="Total: "&COUNTA(')
+    assert "'Audit Trail'!E2:" in str(ws["I6"].value)
+    audit = wb["Audit Trail"]
+    conf_cell = audit["E2"]
+    assert 0.0 <= float(conf_cell.value) <= 1.0
+    assert conf_cell.number_format == "0.0%"
+
+    docx_res = client.post("/api/export/docx", headers=session_headers(session_id), json={"papers": papers})
+    assert docx_res.status_code == 200
+    document = Document(io.BytesIO(docx_res.content))
+    tbl = document.tables[0]._tbl
+    assert tbl.find(qn("w:tblGrid")) is not None
+    assert tbl.tblPr.find(qn("w:tblCellMar")) is not None
+    footer_xml = document.sections[0].footer._element.xml
+    assert "PAGE" in footer_xml and "NUMPAGES" in footer_xml

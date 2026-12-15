@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <!-- Deep pine editorial canvas -->
+  <rect width="1200" height="630" fill="#0d1f1a"/>
+  <rect width="1200" height="6" fill="#eda927"/>
+
+  <!-- Subtle editorial grid lines -->
+  <g stroke="#ffffff" stroke-opacity="0.045" stroke-width="1">
+    <line x1="0" y1="90" x2="1200" y2="90"/>
+    <line x1="0" y1="180" x2="1200" y2="180"/>
+    <line x1="0" y1="270" x2="1200" y2="270"/>
+    <line x1="0" y1="360" x2="1200" y2="360"/>
+    <line x1="0" y1="450" x2="1200" y2="450"/>
+    <line x1="0" y1="540" x2="1200" y2="540"/>
+    <line x1="150" y1="0" x2="150" y2="630"/>
+    <line x1="300" y1="0" x2="300" y2="630"/>
+    <line x1="450" y1="0" x2="450" y2="630"/>
+    <line x1="600" y1="0" x2="600" y2="630"/>
+    <line x1="750" y1="0" x2="750" y2="630"/>
+    <line x1="900" y1="0" x2="900" y2="630"/>
+    <line x1="1050" y1="0" x2="1050" y2="630"/>
+  </g>
+
+  <!-- Top brand bar -->
+  <g transform="translate(72, 66)">
+    <rect width="48" height="48" rx="12" fill="#204036" stroke="#5f9a80" stroke-width="1.5"/>
+    <path d="M14 11h13l7 7v19H14V11Z" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M27 11v7h7M19 23h10M19 28h10M19 33h6" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="44" cy="4" r="6" fill="#eda927"/>
+    <text x="66" y="33" font-family="Georgia, serif" font-size="30" font-weight="700" fill="#ffffff">SaringRiset <tspan fill="#8fbba6">AI</tspan></text>
+  </g>
+
+  <!-- Left hero copy -->
+  <g transform="translate(72, 190)">
+    <text x="0" y="0" font-family="Georgia, serif" font-size="56" font-weight="700" fill="#fbfaf6">Literature Matrix</text>
+    <text x="0" y="68" font-family="Georgia, serif" font-size="56" font-weight="700" fill="#fbfaf6">dari PDF,</text>
+    <rect x="0" y="122" width="388" height="16" rx="4" fill="#eda927" fill-opacity="0.78"/>
+    <text x="0" y="136" font-family="Georgia, serif" font-size="56" font-weight="700" fill="#fbfaf6">100% verbatim.</text>
+
+    <text x="0" y="208" font-family="sans-serif" font-size="22" font-weight="600" fill="#dcebe2">Zero LLM · EN &amp; ID · [Hal. X] page anchors</text>
+    <text x="0" y="244" font-family="sans-serif" font-size="20" font-weight="500" fill="#8fbba6">Export .xlsx &amp; .docx · UU PDP No. 27/2022</text>
+
+    <!-- Stat chips -->
+    <g transform="translate(0, 288)">
+      <rect width="192" height="44" rx="22" fill="#1b352d" stroke="#5f9a80" stroke-width="1.5"/>
+      <text x="96" y="28" text-anchor="middle" font-family="monospace" font-size="16" font-weight="700" fill="#ffffff">93.25% PubMed</text>
+
+      <rect x="208" width="166" height="44" rx="22" fill="#1b352d" stroke="#5f9a80" stroke-width="1.5"/>
+      <text x="291" y="28" text-anchor="middle" font-family="monospace" font-size="16" font-weight="700" fill="#ffffff">2 PDF Gratis</text>
+
+      <rect x="390" width="150" height="44" rx="22" fill="#eda927"/>
+      <text x="465" y="28" text-anchor="middle" font-family="monospace" font-size="16" font-weight="700" fill="#0d1f1a">.xlsx / .docx</text>
+    </g>
+  </g>
+
+  <!-- Right preview card -->
+  <g transform="translate(692, 92)">
+    <rect width="436" height="446" rx="20" fill="#fbfaf6"/>
+    <!-- Rounded top header -->
+    <path d="M20 0 H416 Q436 0 436 20 V54 H0 V20 Q0 0 20 0 Z" fill="#1b352d"/>
+    <circle cx="28" cy="27" r="5" fill="#34d399"/>
+    <text x="44" y="32" font-family="sans-serif" font-size="15" font-weight="700" fill="#ffffff">Output Preview · Verbatim</text>
+
+    <!-- Row 1: OBJECTIVE -->
+    <g transform="translate(24, 78)">
+      <text x="0" y="14" font-family="monospace" font-size="13" font-weight="700" fill="#204036">OBJECTIVE</text>
+      <rect x="242" y="-2" width="76" height="24" rx="6" fill="#0d1f1a"/>
+      <text x="280" y="15" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#ffffff">[Hal. 1]</text>
+      <rect x="326" y="-2" width="60" height="24" rx="12" fill="#f0f7f3" stroke="#265041" stroke-opacity="0.3"/>
+      <text x="356" y="15" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#1b352d">93%</text>
+      <text x="0" y="42" font-family="sans-serif" font-size="14" fill="#14201b">“Penelitian ini bertujuan menganalisis</text>
+      <text x="0" y="64" font-family="sans-serif" font-size="14" fill="#14201b">pengaruh problem-based learning...”</text>
+    </g>
+    <line x1="24" y1="168" x2="412" y2="168" stroke="#1b352d" stroke-opacity="0.12"/>
+
+    <!-- Row 2: METHODS -->
+    <g transform="translate(24, 192)">
+      <text x="0" y="14" font-family="monospace" font-size="13" font-weight="700" fill="#204036">METHODS</text>
+      <rect x="242" y="-2" width="76" height="24" rx="6" fill="#0d1f1a"/>
+      <text x="280" y="15" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#ffffff">[Hal. 3]</text>
+      <rect x="326" y="-2" width="60" height="24" rx="12" fill="#f0f7f3" stroke="#265041" stroke-opacity="0.3"/>
+      <text x="356" y="15" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#1b352d">91%</text>
+      <text x="0" y="42" font-family="sans-serif" font-size="14" fill="#14201b">“Desain kuasi-eksperimen pretest-posttest</text>
+      <text x="0" y="64" font-family="sans-serif" font-size="14" fill="#14201b">pada 124 responden dengan uji Wilcoxon.”</text>
+    </g>
+    <line x1="24" y1="282" x2="412" y2="282" stroke="#1b352d" stroke-opacity="0.12"/>
+
+    <!-- Row 3: RESULTS -->
+    <g transform="translate(24, 306)">
+      <text x="0" y="14" font-family="monospace" font-size="13" font-weight="700" fill="#204036">RESULTS</text>
+      <rect x="242" y="-2" width="76" height="24" rx="6" fill="#0d1f1a"/>
+      <text x="280" y="15" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#ffffff">[Hal. 5]</text>
+      <rect x="326" y="-2" width="60" height="24" rx="12" fill="#f0f7f3" stroke="#265041" stroke-opacity="0.3"/>
+      <text x="356" y="15" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#1b352d">95%</text>
+      <text x="0" y="42" font-family="sans-serif" font-size="14" fill="#14201b">“Skor berpikir kritis meningkat signifikan</text>
+      <text x="0" y="64" font-family="sans-serif" font-size="14" fill="#14201b">sebesar 18,4% (p &lt; 0,001) vs kontrol.”</text>
+    </g>
+
+    <!-- Rounded bottom bar -->
+    <path d="M0 394 H436 V426 Q436 446 416 446 H20 Q0 446 0 426 Z" fill="#f0f7f3"/>
+    <text x="24" y="425" font-family="monospace" font-size="13" font-weight="700" fill="#204036">saringriset-ai.vercel.app</text>
+    <text x="412" y="425" text-anchor="end" font-family="monospace" font-size="12" font-weight="700" fill="#2e634f">100% Extractive</text>
+    <rect width="436" height="446" rx="20" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+  </g>
+</svg>

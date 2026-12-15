@@ -3,11 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SaringRiset AI | Literature Matrix Ekstraktif dari PDF (100% Verbatim)</title>
     <meta
       name="description"
-      content="SaringRiset AI menyusun matriks literatur dari PDF jurnal dengan kalimat asli, nomor halaman, dan skor keyakinan tanpa API LLM."
+      content="Susun matriks literatur dari PDF jurnal EN &amp; ID dengan kalimat verbatim, penanda halaman [Hal. X], dan skor keyakinan — tanpa API LLM. Export .xlsx &amp; .docx."
     />
+    <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0d1f1a" />
+    <link rel="canonical" href="https://saringriset-ai.vercel.app/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SaringRiset AI" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://saringriset-ai.vercel.app/" />
+    <meta property="og:title" content="SaringRiset AI — Literature Matrix dari PDF, 100% Verbatim" />
+    <meta
+      property="og:description"
+      content="Ekstrak Background, Objective, Methods, Results &amp; Conclusions verbatim dari PDF jurnal EN &amp; ID lengkap dengan [Hal. X] page anchors. Zero LLM · export .xlsx &amp; .docx."
+    />
+    <meta property="og:image" content="https://saringriset-ai.vercel.app/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SaringRiset AI — Literature Matrix ekstraktif 100% verbatim dari PDF jurnal" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SaringRiset AI — Literature Matrix dari PDF, 100% Verbatim" />
+    <meta
+      name="twitter:description"
+      content="Zero LLM · EN &amp; ID · [Hal. X] page anchors · export .xlsx &amp; .docx · UU PDP No. 27/2022."
+    />
+    <meta name="twitter:image" content="https://saringriset-ai.vercel.app/og-card.png" />
+
+    <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,7 +45,51 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>SaringRiset AI | Literature Matrix Ekstraktif</title>
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "SaringRiset AI",
+            "url": "https://saringriset-ai.vercel.app/",
+            "inLanguage": ["id", "en"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "SaringRiset AI",
+            "url": "https://saringriset-ai.vercel.app/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web",
+            "inLanguage": ["id", "en"],
+            "description": "Zero-hallucination extractive academic paper triage and batch Literature Matrix generator for English and Indonesian journal PDFs.",
+            "featureList": [
+              "100% extractive verbatim quotes without generative LLM APIs",
+              "Page-anchored citations ([Hal. X]) and confidence scores",
+              "Bilingual EN (IEEE/Scopus/PubMed) and ID (SINTA/Garuda) PDF support",
+              "One-click Excel (.xlsx) and Word (.docx) landscape table exports",
+              "UU PDP No. 27/2022 compliance with one-click data purge and 24-hour TTL"
+            ],
+            "offers": [
+              {
+                "@type": "Offer",
+                "name": "Free Tier (2 PDFs)",
+                "price": "0",
+                "priceCurrency": "IDR"
+              },
+              {
+                "@type": "Offer",
+                "name": "Paket 10 PDF",
+                "price": "15000",
+                "priceCurrency": "IDR"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

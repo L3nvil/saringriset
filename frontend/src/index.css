@@ -2,6 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Metric-adjusted system fallbacks to prevent cold-load font-swap layout shift */
+@font-face {
+  font-family: "Fraunces Fallback";
+  src: local("Georgia"), local("Times New Roman"), local("DejaVu Serif");
+  size-adjust: 103%;
+  ascent-override: 94%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Segoe UI"), local("Helvetica Neue"), local("Arial"), local("Liberation Sans");
+  size-adjust: 101%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
 @layer base {
   :root {
     color-scheme: light;
@@ -13,12 +32,12 @@
     --sr-primary-hover: #265041;
     --sr-accent: #eda927;
     --sr-border: rgba(27, 53, 45, 0.14);
-    --sr-motion-fast: 140ms;
-    --sr-motion-base: 220ms;
+    --sr-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
     text-size-adjust: 100%;
   }
 
@@ -41,6 +60,7 @@
   h1,
   h2,
   h3 {
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
 
@@ -56,8 +76,13 @@
 
   .btn {
     @apply inline-flex min-h-[44px] cursor-pointer touch-manipulation select-none items-center justify-center gap-2
-      rounded-xl px-4 py-2.5 text-sm font-bold transition-colors duration-150
-      disabled:cursor-not-allowed disabled:opacity-50;
+      rounded-xl px-4 py-2.5 text-sm font-bold
+      active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    transition:
+      background-color 150ms var(--sr-ease-out),
+      border-color 150ms var(--sr-ease-out),
+      color 150ms var(--sr-ease-out),
+      transform 140ms var(--sr-ease-out);
   }
 
   .btn-sm {
@@ -65,19 +90,34 @@
   }
 
   .btn-primary {
-    @apply btn bg-pine-800 text-white shadow-sm hover:bg-pine-700 active:bg-pine-900;
+    @apply btn bg-pine-800 text-white shadow-sm active:bg-pine-900;
   }
 
   .btn-accent {
-    @apply btn bg-amber-500 text-pine-950 shadow-sm hover:bg-amber-400 active:bg-amber-600;
+    @apply btn bg-amber-500 text-pine-950 shadow-sm active:bg-amber-600;
   }
 
   .btn-ghost {
-    @apply btn border border-pine-900/15 bg-white/85 text-pine-900 hover:border-pine-900/30 hover:bg-white active:bg-pine-50;
+    @apply btn border border-pine-900/15 bg-white/85 text-pine-900 active:bg-pine-50;
   }
 
   .btn-danger {
-    @apply btn bg-red-700 text-white hover:bg-red-800 active:bg-red-900;
+    @apply btn bg-red-700 text-white active:bg-red-900;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      @apply bg-pine-700;
+    }
+    .btn-accent:hover:not(:disabled) {
+      @apply bg-amber-400;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      @apply border-pine-900/30 bg-white;
+    }
+    .btn-danger:hover:not(:disabled) {
+      @apply bg-red-800;
+    }
   }
 
   .card {
@@ -86,8 +126,9 @@
 
   .input {
     @apply min-h-[44px] w-full touch-manipulation rounded-xl border border-pine-900/20 bg-white px-3.5 py-2.5
-      text-base text-ink placeholder:text-pine-900/45 transition-colors duration-150
+      text-base text-ink placeholder:text-pine-900/45
       hover:border-pine-900/35 focus:border-pine-600 focus:ring-pine-600 sm:text-sm;
+    transition: border-color 150ms var(--sr-ease-out);
   }
 
   .label {
@@ -117,6 +158,11 @@
     overflow-wrap: anywhere;
   }
 
+  .content-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
+  }
+
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: rgba(38, 80, 65, 0.34) transparent;
@@ -137,13 +183,18 @@
   }
 }
 
+/* Reduced motion: drop movement & keyframes, keep crisp color/opacity feedback */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+
+  [class*="animate-"] {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
   }
 }

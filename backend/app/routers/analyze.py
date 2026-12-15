@@ -1,13 +1,14 @@
 """Upload, extractive analysis, exports, and UU PDP data-deletion endpoints."""
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.concurrency import run_in_threadpool
@@ -18,8 +19,10 @@ from ..deps import error_detail, get_session_id, paywall_payload
 from ..exporter import build_docx, build_xlsx, export_filename
 from ..inference import ROLES, get_engine
 from ..pdf_parser import PDFParseError, parse_pdf_bytes
+from ..rate_limit import analyze_limiter, client_ip
 
 router = APIRouter(prefix="/api", tags=["analyze"])
+_JOB_ID_RE = re.compile(r"^[0-9a-fA-F-]{32,40}$")
 
 
 # ---------------------------------------------------------------------------
@@ -41,6 +44,7 @@ class MatrixPaper(BaseModel):
     title: str = Field(default="", max_length=500)
     authors: str = Field(default="", max_length=500)
     year: str = Field(default="", max_length=8)
+    doi: str = Field(default="", max_length=200)
     page_count: int = Field(default=0, ge=0, le=10_000)
     language: str = Field(default="en", max_length=8)
     language_label: str | None = Field(default=None, max_length=20)
@@ -117,6 +121,7 @@ def _export_response(content: bytes, fmt: str) -> Response:
 # ---------------------------------------------------------------------------
 @router.post("/analyze")
 async def analyze_pdfs(
+    request: Request,
     files: list[UploadFile] = File(..., description="Satu atau lebih PDF"),
     consent: bool = Form(False),
     consent_accepted: bool = Form(False),
@@ -124,6 +129,7 @@ async def analyze_pdfs(
     x_consent_version: str | None = Header(default=None, alias="X-Consent-Version"),
 ) -> JSONResponse:
     started = time.perf_counter()
+    analyze_limiter.hit(client_ip(request), limit=settings.analyze_rate_limit)
     if not (consent or consent_accepted):
         raise HTTPException(
             status_code=400,
@@ -255,6 +261,11 @@ async def analyze_pdfs(
 
 @router.get("/jobs/{job_id}")
 def get_job(job_id: str, session_id: str = Depends(get_session_id)) -> dict[str, Any]:
+    if not _JOB_ID_RE.match(job_id):
+        raise HTTPException(
+            status_code=404,
+            detail=error_detail("JOB_NOT_FOUND", "Job tidak ditemukan untuk sesi ini."),
+        )
     job = database.get_job(session_id, job_id)
     if not job:
         raise HTTPException(
@@ -314,6 +325,11 @@ async def export_job_query(
 
 
 async def _export_stored_job(job_id: str, fmt: str, session_id: str) -> Response:
+    if not _JOB_ID_RE.match(job_id):
+        raise HTTPException(
+            status_code=404,
+            detail=error_detail("JOB_NOT_FOUND", "Job tidak ditemukan untuk sesi ini."),
+        )
     job = database.get_job(session_id, job_id)
     if not job:
         raise HTTPException(

@@ -9,12 +9,10 @@ from __future__ import annotations
 import base64
 import csv
 import hashlib
-import io
 import hmac
+import io
 import secrets
-import threading
 import time
-from collections import defaultdict, deque
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
@@ -23,13 +21,9 @@ from pydantic import BaseModel, Field
 from .. import database
 from ..config import settings
 from ..deps import error_detail
+from ..rate_limit import admin_auth_limiter, client_ip
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
-
-_attempt_lock = threading.Lock()
-_failed_attempts: dict[str, deque[float]] = defaultdict(deque)
-_WINDOW_SECONDS = 300
-_MAX_FAILURES = 8
 
 
 class AdminLoginRequest(BaseModel):
@@ -82,18 +76,32 @@ def _token_valid(token: str) -> bool:
 
 
 def require_admin(
+    request: Request,
     authorization: str | None = Header(default=None),
     x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
     x_admin_password: str | None = Header(default=None, alias="X-Admin-Password"),
 ) -> None:
-    # The original dashboard uses a short-lived bearer token.  The spec also
-    # requires a simple X-Admin-Password path for scripts and CSV exports.
-    if x_admin_password and hmac.compare_digest(x_admin_password, settings.admin_password):
-        return
+    # The dashboard uses a short-lived HMAC bearer token.  Scripts and CSV
+    # exports may also pass X-Admin-Password; both paths enforce the same
+    # sliding-window brute-force limiter per client IP.
+    key = client_ip(request)
+    admin_auth_limiter.check(key)
+    if x_admin_password is not None:
+        if hmac.compare_digest(x_admin_password, settings.admin_password):
+            admin_auth_limiter.clear(key)
+            return
+        admin_auth_limiter.record(key)
+        raise HTTPException(
+            status_code=401,
+            detail=error_detail("ADMIN_UNAUTHORIZED", "Sesi admin tidak valid atau kedaluwarsa."),
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     token = x_admin_token or ""
     if authorization and authorization.lower().startswith("bearer "):
         token = authorization[7:].strip()
     if not token or not _token_valid(token):
+        if token:
+            admin_auth_limiter.record(key)
         raise HTTPException(
             status_code=401,
             detail=error_detail("ADMIN_UNAUTHORIZED", "Sesi admin tidak valid atau kedaluwarsa."),
@@ -101,46 +109,25 @@ def require_admin(
         )
 
 
-def _client_key(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
-
-
-def _check_rate_limit(key: str) -> None:
-    now = time.monotonic()
-    with _attempt_lock:
-        attempts = _failed_attempts[key]
-        while attempts and now - attempts[0] > _WINDOW_SECONDS:
-            attempts.popleft()
-        if len(attempts) >= _MAX_FAILURES:
-            raise HTTPException(
-                status_code=429,
-                detail=error_detail(
-                    "ADMIN_RATE_LIMIT",
-                    "Terlalu banyak percobaan login. Coba lagi dalam beberapa menit.",
-                ),
-            )
-
-
-def _record_failure(key: str) -> None:
-    with _attempt_lock:
-        _failed_attempts[key].append(time.monotonic())
+def _csv_safe(value: Any) -> str:
+    """Neutralize spreadsheet formula injection when logs.csv is opened in Excel."""
+    text = str(value or "")
+    if text[:1] in {"=", "+", "-", "@", "\t", "\r"}:
+        return "'" + text
+    return text
 
 
 @router.post("/login")
 def admin_login(payload: AdminLoginRequest, request: Request) -> dict[str, Any]:
-    key = _client_key(request)
-    _check_rate_limit(key)
+    key = client_ip(request)
+    admin_auth_limiter.check(key)
     if not hmac.compare_digest(payload.password, settings.admin_password):
-        _record_failure(key)
+        admin_auth_limiter.record(key)
         raise HTTPException(
             status_code=401,
             detail=error_detail("INVALID_PASSWORD", "Kata sandi admin salah."),
         )
-    with _attempt_lock:
-        _failed_attempts.pop(key, None)
+    admin_auth_limiter.clear(key)
     token = issue_admin_token()
     token["warning"] = (
         "ADMIN_PASSWORD masih bawaan. Ganti segera di .env." if settings.admin_default_password else None
@@ -199,11 +186,11 @@ def export_anonymized_logs() -> Response:
     for row in rows:
         writer.writerow(
             [
-                row["created_at"],
-                row["event"],
-                row["session_hash"][:12],
-                row["job_id"],
-                row["meta_json"],
+                _csv_safe(row["created_at"]),
+                _csv_safe(row["event"]),
+                _csv_safe(row["session_hash"][:12]),
+                _csv_safe(row["job_id"]),
+                _csv_safe(row["meta_json"]),
             ]
         )
     return Response(

@@ -20,6 +20,7 @@ export interface MatrixPaper {
   title?: string;
   authors?: string;
   year?: string;
+  doi?: string;
   page_count: number;
   language: string;
   language_label?: string;

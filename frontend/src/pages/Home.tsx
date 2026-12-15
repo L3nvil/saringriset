@@ -109,6 +109,10 @@ const BENCHMARK_DATA = {
   },
 } as const;
 
+function preloadAdmin() {
+  void import("./Admin");
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -239,12 +243,15 @@ export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number | null>(null);
 
-  const pack: Pack = {
-    price_idr: config.pack_price_idr,
-    credits: config.pack_credits,
-    qris_image_url: config.qris_image_url,
-    wa_number: config.wa_number,
-  };
+  const pack = useMemo<Pack>(
+    () => ({
+      price_idr: config.pack_price_idr,
+      credits: config.pack_credits,
+      qris_image_url: config.qris_image_url,
+      wa_number: config.wa_number,
+    }),
+    [config.pack_price_idr, config.pack_credits, config.qris_image_url, config.wa_number],
+  );
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -291,13 +298,14 @@ export default function Home() {
     return () => window.clearTimeout(timer);
   }, [result]);
 
+  const openPaywall = useCallback(() => setPaywallOpen(true), []);
+  const openPrivacy = useCallback(() => setPrivacyOpen(true), []);
   const closePaywall = useCallback(() => setPaywallOpen(false), []);
   const closePrivacy = useCallback(() => setPrivacyOpen(false), []);
 
   const totalBatchBytes = useMemo(() => files.reduce((sum, file) => sum + file.size, 0), [files]);
 
   function addFiles(incoming: FileList | File[]) {
-    setFileError("");
     const candidates = Array.from(incoming);
     const accepted: File[] = [];
     const rejected: string[] = [];
@@ -317,30 +325,32 @@ export default function Home() {
       accepted.push(file);
     }
 
-    setFiles((current) => {
-      const merged = [...current];
-      for (const file of accepted) {
-        if (
-          !merged.some(
-            (item) =>
-              item.name === file.name && item.size === file.size && item.lastModified === file.lastModified,
-          )
-        ) {
-          merged.push(file);
-        }
+    const merged = [...files];
+    for (const file of accepted) {
+      if (
+        !merged.some(
+          (item) =>
+            item.name === file.name && item.size === file.size && item.lastModified === file.lastModified,
+        )
+      ) {
+        merged.push(file);
       }
-      if (merged.length > config.max_batch_files) {
-        setFileError(`Max ${config.max_batch_files} PDF per batch.`);
-        return merged.slice(0, config.max_batch_files);
-      }
-      if (rejected.length) setFileError(rejected.slice(0, 3).join("; "));
-      else if (tooLarge) setFileError(`Max ${config.max_pdf_mb} MB per PDF.`);
-      return merged;
-    });
-
-    if (rejected.length && accepted.length === 0) {
-      setFileError(rejected.slice(0, 3).join("; "));
     }
+
+    if (merged.length > config.max_batch_files) {
+      setFileError(`Max ${config.max_batch_files} PDF per batch.`);
+      setFiles(merged.slice(0, config.max_batch_files));
+      return;
+    }
+
+    if (rejected.length) {
+      setFileError(rejected.slice(0, 3).join("; "));
+    } else if (tooLarge) {
+      setFileError(`Max ${config.max_pdf_mb} MB per PDF.`);
+    } else {
+      setFileError("");
+    }
+    setFiles(merged);
   }
 
   function onFileInput(event: ChangeEvent<HTMLInputElement>) {
@@ -397,33 +407,39 @@ export default function Home() {
     }
   }
 
-  async function handleExport(format: "xlsx" | "docx") {
-    if (!result) return;
-    setExporting(format);
-    setError("");
-    try {
-      await exportMatrix(format, result.papers, result.job_id);
-      showToast(`Downloaded .${format}`);
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Export failed.");
-    } finally {
-      setExporting(null);
-    }
-  }
+  const handleExport = useCallback(
+    async (format: "xlsx" | "docx") => {
+      if (!result) return;
+      setExporting(format);
+      setError("");
+      try {
+        await exportMatrix(format, result.papers, result.job_id);
+        showToast(`Downloaded .${format}`);
+      } catch (caught) {
+        setError(caught instanceof ApiError ? caught.message : "Export failed.");
+      } finally {
+        setExporting(null);
+      }
+    },
+    [result, showToast],
+  );
 
-  function onRedeemed(response: CreditsResponse) {
-    setBalance(response.balance);
-    showToast(`${response.balance.total_remaining} PDF available`);
-  }
+  const onRedeemed = useCallback(
+    (response: CreditsResponse) => {
+      setBalance(response.balance);
+      showToast(`${response.balance.total_remaining} PDF available`);
+    },
+    [showToast],
+  );
 
-  function onDeleted() {
+  const onDeleted = useCallback(() => {
     setResult(null);
     setFiles([]);
     setError("");
     setBalance({ free_remaining: 0, free_limit: config.free_pdf_limit, paid_credits: 0, total_remaining: 0 });
     void refreshCredits();
     showToast("Session data deleted");
-  }
+  }, [config.free_pdf_limit, refreshCredits, showToast]);
 
   const remaining = balance?.total_remaining;
   const quotaExceeded = remaining !== undefined && files.length > remaining;
@@ -451,10 +467,15 @@ export default function Home() {
             <a href="#benchmark" className="transition-colors hover:text-pine-950">
               Benchmark
             </a>
-            <button type="button" onClick={() => setPrivacyOpen(true)} className="cursor-pointer transition-colors hover:text-pine-950">
+            <button type="button" onClick={openPrivacy} className="cursor-pointer transition-colors hover:text-pine-950">
               Privasi
             </button>
-            <Link to="/admin" className="transition-colors hover:text-pine-950">
+            <Link
+              to="/admin"
+              onMouseEnter={preloadAdmin}
+              onFocus={preloadAdmin}
+              className="transition-colors hover:text-pine-950"
+            >
               Admin
             </Link>
           </nav>
@@ -462,8 +483,8 @@ export default function Home() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setPaywallOpen(true)}
-              className="group tabular inline-flex min-h-[40px] shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-full border border-pine-900/15 bg-white px-3 py-2 text-xs font-bold text-pine-950 shadow-sm transition-colors hover:border-pine-900/35 sm:gap-2 sm:px-3.5"
+              onClick={openPaywall}
+              className="group tabular inline-flex min-h-[40px] min-w-[84px] shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-pine-900/15 bg-white px-3 py-2 text-xs font-bold text-pine-950 shadow-sm transition-[border-color,background-color,transform] duration-150 hover:border-pine-900/35 active:scale-[0.97] sm:min-w-[108px] sm:gap-2 sm:px-3.5"
               title="PDF quota · click to top up"
             >
               <span
@@ -471,7 +492,7 @@ export default function Home() {
                 aria-hidden="true"
               />
               {remaining === undefined ? (
-                <span>…</span>
+                <span className="inline-block h-3 w-10 rounded bg-pine-900/10" aria-label="Loading quota" />
               ) : (
                 <span>
                   {remaining} PDF<span className="hidden sm:inline"> left</span>
@@ -603,9 +624,9 @@ export default function Home() {
                   }}
                   onDragLeave={() => setDragActive(false)}
                   onDrop={onDrop}
-                  className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors ${
+                  className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-[border-color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                     dragActive
-                      ? "border-pine-600 bg-pine-50"
+                      ? "scale-[1.01] border-pine-600 bg-pine-50"
                       : "border-pine-900/20 bg-paper/70 hover:border-pine-900/35 hover:bg-pine-50/40"
                   }`}
                 >
@@ -742,7 +763,7 @@ export default function Home() {
 
                   <button
                     type="submit"
-                    className="btn-primary shrink-0 px-5"
+                    className="btn-primary min-w-[176px] shrink-0 px-5"
                     disabled={loading || !files.length || !consent}
                   >
                     {loading ? (
@@ -813,7 +834,7 @@ export default function Home() {
               processingMs={result.processing_ms}
               onExport={handleExport}
               exporting={exporting}
-              onDeleteData={() => setPrivacyOpen(true)}
+              onDeleteData={openPrivacy}
             />
           </div>
         )}
@@ -887,8 +908,8 @@ export default function Home() {
                       <div className="mt-2 flex items-center gap-3">
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-pine-900/10">
                           <div
-                            className={`h-full rounded-full ${row.highlight ? "bg-pine-700" : "bg-pine-500"}`}
-                            style={{ width: `${row.acc}%` }}
+                            className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${row.highlight ? "bg-pine-700" : "bg-pine-500"}`}
+                            style={{ transform: `scaleX(${row.acc / 100})` }}
                           />
                         </div>
                         <span className="shrink-0 rounded-full border border-pine-900/15 bg-white px-2 py-0.5 text-[11px] font-bold text-pine-900">
@@ -920,7 +941,12 @@ export default function Home() {
             <button type="button" onClick={() => setPrivacyOpen(true)} className="cursor-pointer hover:text-white hover:underline">
               Privasi &amp; Hapus
             </button>
-            <Link to="/admin" className="hover:text-white hover:underline">
+            <Link
+              to="/admin"
+              onMouseEnter={preloadAdmin}
+              onFocus={preloadAdmin}
+              className="hover:text-white hover:underline"
+            >
               Admin
             </Link>
           </div>
@@ -940,7 +966,7 @@ export default function Home() {
         {toast && (
           <div
             role="status"
-            className="animate-modal-in rounded-full border border-white/15 bg-pine-950 px-4 py-2.5 text-xs font-bold text-white shadow-lift"
+            className="animate-toast-in rounded-full border border-white/15 bg-pine-950 px-4 py-2.5 text-xs font-bold text-white shadow-lift"
           >
             {toast}
           </div>

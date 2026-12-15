@@ -137,7 +137,7 @@ class Settings:
         else None
     )
 
-    # HTTP ------------------------------------------------------------------
+    # HTTP & Security -------------------------------------------------------
     cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
         origin.strip()
         for origin in _env_str(
@@ -147,6 +147,19 @@ class Settings:
         if origin.strip()
     ))
     cors_origin_regex: str = field(default_factory=lambda: _env_str("CORS_ORIGIN_REGEX", ""))
+    enable_api_docs: bool = field(
+        default_factory=lambda: _env_bool(
+            "ENABLE_API_DOCS",
+            _env_str("APP_ENV", "development").lower() not in {"production", "prod"},
+        )
+    )
+    trusted_proxy_hops: int = field(default_factory=lambda: _env_int("TRUSTED_PROXY_HOPS", 1, 0))
+    analyze_rate_limit: int = field(
+        default_factory=lambda: _env_int("ANALYZE_RATE_LIMIT_PER_10MIN", 60, 0)
+    )
+    redeem_rate_limit: int = field(
+        default_factory=lambda: _env_int("REDEEM_RATE_LIMIT_PER_5MIN", 15, 0)
+    )
     max_export_papers: int = 25
 
     # Derived ---------------------------------------------------------------

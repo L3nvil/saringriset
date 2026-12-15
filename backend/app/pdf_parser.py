@@ -23,6 +23,11 @@ class PDFParseError(ValueError):
     """Raised when a PDF cannot be safely parsed."""
 
 
+_MAX_PAGE_CHARS = 250_000
+_MAX_TOTAL_CHARS = 2_000_000
+_DOI_RE = re.compile(r"\b(10\.\d{4,9}/[-._;()/:A-Za-z0-9]+)", re.IGNORECASE)
+
+
 # Ligatures / typographic characters commonly produced by PDF extractors.
 _TRANSLATE = str.maketrans(
     {
@@ -189,6 +194,7 @@ class ParsedPaper:
     title: str = ""
     authors: str = ""
     year: str = ""
+    doi: str = ""
     page_hashes: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -206,6 +212,7 @@ class ParsedPaper:
             "title": self.title,
             "authors": self.authors,
             "year": self.year,
+            "doi": self.doi,
             "source_sha256": self.source_sha256,
             "page_hashes": self.page_hashes,
             "sentence_count": len(self.sentences),
@@ -437,8 +444,50 @@ def _trim_references(raw_pages: list[str]) -> int | None:
     return None
 
 
-def _extract_metadata(raw_pages: list[str], metadata: dict | None) -> tuple[str, str, str]:
-    """Best-effort title, authors and year from PDF metadata and front matter."""
+def _extract_page_text(page) -> str:
+    """Extract text preserving two-column academic reading order when present.
+
+    IEEE, Springer, and many SINTA journals use two-column layouts where raw PDF
+    stream order can interleave left and right columns.  When blocks cluster
+    cleanly on both sides of the page center, read full-width headers first,
+    then left column top-to-bottom, right column top-to-bottom, and footers.
+    Single-column pages fall back to PyMuPDF's standard text extraction.
+    """
+    rect = getattr(page, "rect", None)
+    page_width = float(rect.width) if rect else 0.0
+    if page_width > 200:
+        blocks = [
+            block
+            for block in (page.get_text("blocks") or [])
+            if len(block) >= 7 and block[6] == 0 and str(block[4]).strip()
+        ]
+        mid = page_width * 0.5
+        margin = page_width * 0.04
+        max_col_width = page_width * 0.55
+        left: list[tuple[float, float, str]] = []
+        right: list[tuple[float, float, str]] = []
+        wide: list[tuple[float, float, str]] = []
+        for x0, y0, x1, _y1, text, *_ in blocks:
+            width = x1 - x0
+            if width < max_col_width and x1 <= mid + margin:
+                left.append((y0, x0, str(text).strip()))
+            elif width < max_col_width and x0 >= mid - margin:
+                right.append((y0, x0, str(text).strip()))
+            else:
+                wide.append((y0, x0, str(text).strip()))
+        if len(left) >= 2 and len(right) >= 2:
+            min_col_y = min(min(item[0] for item in left), min(item[0] for item in right))
+            top_wide = sorted((item for item in wide if item[0] < min_col_y), key=lambda item: (item[0], item[1]))
+            bottom_wide = sorted((item for item in wide if item[0] >= min_col_y), key=lambda item: (item[0], item[1]))
+            left.sort(key=lambda item: (item[0], item[1]))
+            right.sort(key=lambda item: (item[0], item[1]))
+            ordered = top_wide + left + right + bottom_wide
+            return "\n".join(item[2] for item in ordered)
+    return page.get_text("text") or ""
+
+
+def _extract_metadata(raw_pages: list[str], metadata: dict | None) -> tuple[str, str, str, str]:
+    """Best-effort title, authors, year, and DOI from PDF metadata and front matter."""
     metadata = metadata or {}
     first = raw_pages[0] if raw_pages else ""
     lines = [line.strip() for line in first.splitlines() if line.strip()]
@@ -475,7 +524,15 @@ def _extract_metadata(raw_pages: list[str], metadata: dict | None) -> tuple[str,
                 break
         if year:
             break
-    return title, authors, year
+
+    doi = ""
+    for candidate_source in [str(metadata.get("subject") or ""), *raw_pages[:2]]:
+        doi_match = _DOI_RE.search(candidate_source)
+        if doi_match:
+            doi = doi_match.group(1).rstrip(".,;)]}")[:200]
+            break
+
+    return title, authors, year, doi
 
 
 def parse_pdf_bytes(
@@ -511,14 +568,30 @@ def parse_pdf_bytes(
                 "Unggah artikel yang lebih ringkas (mis. hanya bagian utama)."
             )
         raw_pages: list[str] = []
+        total_chars = 0
+        scanned_pages = 0
         for page in document:
-            raw_pages.append(page.get_text("text") or "")
+            page_text = _extract_page_text(page)
+            if len(page_text) > _MAX_PAGE_CHARS:
+                page_text = page_text[:_MAX_PAGE_CHARS]
+            total_chars += len(page_text)
+            if total_chars > _MAX_TOTAL_CHARS:
+                raise PDFParseError(
+                    "Jumlah teks PDF terlalu besar untuk diproses dengan aman (batas 2 juta karakter)."
+                )
+            if len(page_text.strip()) < 40 and page.get_images(full=False):
+                scanned_pages += 1
+            raw_pages.append(page_text)
         metadata = dict(document.metadata or {})
     finally:
         document.close()
 
-    title, authors, year = _extract_metadata(raw_pages, metadata)
+    title, authors, year, doi = _extract_metadata(raw_pages, metadata)
     warnings: list[str] = []
+    if scanned_pages > 0:
+        warnings.append(
+            f"{scanned_pages} halaman terdeteksi sebagai gambar/pindai tanpa teks (OCR) dan dilewati."
+        )
     raw_pages = _trim_front_matter(raw_pages)
     reference_start = _trim_references(raw_pages)
     if reference_start is not None:
@@ -543,16 +616,20 @@ def parse_pdf_bytes(
 
     sentences: list[ParsedSentence] = []
     for page_number, (page_text, spans) in enumerate(zip(pages, page_section_spans), start=1):
-        page_sentences = split_sentences(
-            page_text,
-            page=page_number,
-            start_index=len(sentences),
-            min_chars=min_sentence_chars,
-            max_chars=max_sentence_chars,
-        )
-        for sentence in page_sentences:
-            sentence.section = _section_at(sentence.char_start, spans)
-        sentences.extend(page_sentences)
+        for span_start, span_end, span_section in spans:
+            segment_text = page_text[span_start:span_end]
+            seg_sentences = split_sentences(
+                segment_text,
+                page=page_number,
+                start_index=len(sentences),
+                min_chars=min_sentence_chars,
+                max_chars=max_sentence_chars,
+            )
+            for sentence in seg_sentences:
+                sentence.char_start += span_start
+                sentence.char_end += span_start
+                sentence.section = span_section
+            sentences.extend(seg_sentences)
     if not sentences:
         raise PDFParseError(
             "Tidak ada kalimat utuh yang bisa diekstrak. Pastikan PDF berisi teks artikel, bukan gambar."
@@ -570,6 +647,7 @@ def parse_pdf_bytes(
         title=title,
         authors=authors,
         year=year,
+        doi=doi,
         page_hashes=page_hashes,
         warnings=warnings,
     )

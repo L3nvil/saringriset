@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .. import database
 from ..config import settings
 from ..deps import error_detail, get_session_id
+from ..rate_limit import client_ip, redeem_limiter
 from .analyze import RedeemRequest
 
 router = APIRouter(prefix="/api", tags=["credits"])
@@ -35,8 +36,10 @@ def get_credits(session_id: str = Depends(get_session_id)) -> dict[str, Any]:
 @router.post("/credits/redeem")
 def redeem_credits(
     payload: RedeemRequest,
+    request: Request,
     session_id: str = Depends(get_session_id),
 ) -> dict[str, Any]:
+    redeem_limiter.hit(client_ip(request), limit=settings.redeem_rate_limit)
     code = payload.code.strip().upper()
     if not code:
         raise HTTPException(

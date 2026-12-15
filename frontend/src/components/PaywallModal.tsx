@@ -84,7 +84,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
       aria-labelledby="paywall-title"
     >
       <div
-        className="absolute inset-0 bg-pine-950/70 backdrop-blur-sm"
+        className="animate-backdrop-in absolute inset-0 bg-pine-950/70 backdrop-blur-sm"
         aria-hidden="true"
         onClick={onClose}
       />

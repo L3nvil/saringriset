@@ -152,14 +152,24 @@ export default function Admin() {
   const [codeSearch, setCodeSearch] = useState("");
 
   useEffect(() => {
+    const prevTitle = document.title;
     document.title = "Admin | SaringRiset AI";
+    const existing = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    const prevRobots = existing?.content ?? null;
+    if (existing) {
+      existing.content = "noindex, nofollow";
+      return () => {
+        if (prevRobots !== null) existing.content = prevRobots;
+        document.title = prevTitle;
+      };
+    }
     const robots = document.createElement("meta");
     robots.name = "robots";
     robots.content = "noindex, nofollow";
     document.head.appendChild(robots);
     return () => {
       document.head.removeChild(robots);
-      document.title = "SaringRiset AI | Literature Matrix Ekstraktif";
+      document.title = prevTitle;
     };
   }, []);
 

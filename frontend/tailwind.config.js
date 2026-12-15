@@ -28,13 +28,14 @@ export default {
       fontFamily: {
         sans: [
           "Plus Jakarta Sans",
+          "Plus Jakarta Sans Fallback",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",
           "Segoe UI",
           "sans-serif",
         ],
-        display: ["Fraunces", "Georgia", "Cambria", "serif"],
+        display: ["Fraunces", "Fraunces Fallback", "Georgia", "Cambria", "serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
@@ -47,22 +48,22 @@ export default {
           "linear-gradient(to right, rgba(20,32,27,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(20,32,27,0.045) 1px, transparent 1px)",
       },
       animation: {
-        "fade-up": "fade-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both",
-        "modal-in": "modal-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both",
-        "pulse-soft": "pulse-soft 2.4s ease-in-out infinite",
+        "modal-in": "modal-in 0.2s cubic-bezier(0.23, 1, 0.32, 1) both",
+        "backdrop-in": "backdrop-in 0.18s cubic-bezier(0.23, 1, 0.32, 1) both",
+        "toast-in": "toast-in 0.22s cubic-bezier(0.23, 1, 0.32, 1) both",
       },
       keyframes: {
-        "fade-up": {
-          "0%": { opacity: "0", transform: "translateY(8px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
         "modal-in": {
-          "0%": { opacity: "0", transform: "translateY(10px) scale(0.985)" },
+          "0%": { opacity: "0", transform: "translateY(8px) scale(0.96)" },
           "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
         },
-        "pulse-soft": {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.55" },
+        "backdrop-in": {
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" },
+        },
+        "toast-in": {
+          "0%": { opacity: "0", transform: "translateY(6px) scale(0.96)" },
+          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
         },
       },
     },

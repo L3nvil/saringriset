@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -52,9 +53,9 @@ app = FastAPI(
         "a page anchor and confidence score."
     ),
     version=settings.version,
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if settings.enable_api_docs else None,
+    redoc_url="/api/redoc" if settings.enable_api_docs else None,
+    openapi_url="/api/openapi.json" if settings.enable_api_docs else None,
     lifespan=lifespan,
 )
 
@@ -64,7 +65,14 @@ app.add_middleware(
     allow_origin_regex=settings.cors_origin_regex or None,
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["*"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-Session-ID",
+        "X-Admin-Token",
+        "X-Admin-Password",
+        "X-Consent-Version",
+    ],
     expose_headers=["Content-Disposition", "X-Request-ID"],
     max_age=600,
 )
@@ -73,6 +81,7 @@ app.add_middleware(
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     started = time.perf_counter()
+    request_id = secrets.token_hex(8)
     if request.url.path == "/api/analyze":
         content_length = request.headers.get("content-length")
         if content_length:
@@ -97,8 +106,17 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("X-Request-ID", request_id)
+    if settings.is_production or request.headers.get("x-forwarded-proto", "").lower() == "https":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
     if request.url.path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
+        if request.url.path not in {"/api/docs", "/api/redoc"}:
+            response.headers.setdefault(
+                "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"
+            )
         response.headers["X-Process-Time-Ms"] = f"{(time.perf_counter() - started) * 1000:.1f}"
     return response
 
@@ -134,13 +152,15 @@ def public_config() -> dict:
 @app.get("/api", tags=["system"])
 @app.get("/", include_in_schema=False)
 def root() -> dict:
-    return {
+    payload = {
         "name": settings.app_name,
         "version": settings.version,
-        "docs": "/api/docs",
         "health": "/api/health",
         "message": "API zero-hallucination untuk matriks literatur ekstraktif.",
     }
+    if settings.enable_api_docs:
+        payload["docs"] = "/api/docs"
+    return payload
 
 
 _static_dir = Path(__file__).resolve().parent / "static"

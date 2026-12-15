@@ -309,8 +309,9 @@ def _optimize_weights_nll(
     dev_labels: np.ndarray,
     mask: np.ndarray,
     mode: str,
+    reg: float = 0.5,
 ) -> np.ndarray:
-    """Fit non-negative simplex weights minimizing NLL on dev[mask] (convex, low-variance)."""
+    """Fit non-negative simplex weights minimizing L2-regularized NLL on dev[mask]."""
     from scipy.optimize import minimize
 
     n = len(dev_probs_list)
@@ -323,14 +324,102 @@ def _optimize_weights_nll(
         w = w / w.sum()
         blended = _blend_probs(sub_probs, w, mode=mode)
         nll = float(-np.mean(np.log(np.clip(blended[idx, sub_y], 1e-12, 1.0))))
-        # Mild entropy/L2 regularization toward uniform prevents collapsing onto a single seed.
-        reg = 0.015 * float(np.sum((w - 1.0 / n) ** 2))
-        return nll + reg
+        # Ridge shrinkage toward uniform prevents collapsing onto noisy dev components.
+        penalty = float(reg) * float(np.sum((w - 1.0 / n) ** 2))
+        return nll + penalty
 
     res = minimize(objective, np.zeros(n, dtype=np.float64), method="BFGS")
     w = np.exp(res.x - np.max(res.x))
     w = w / w.sum()
     return w
+
+
+def _select_strategy_oof(
+    dev_raw_list: list[np.ndarray],
+    is_logits_list: list[bool],
+    dev_labels: np.ndarray,
+    dev_mask: np.ndarray,
+    dev_split: DatasetSplit,
+    log_transition: np.ndarray,
+    log_start: np.ndarray,
+    n_folds: int = 5,
+) -> tuple[str, str, float | None, float, float, dict[str, Any]]:
+    """Select (strategy, blend_mode, reg, transition_weight) via document-grouped OOF CV on dev.
+
+    Uses strictly proper OOF NLL to pick the weighting strategy and blend mode (preventing
+    in-sample overfitting of simplex weights on small dev splits), then selects Viterbi
+    transition strength by OOF macro-F1/accuracy on dev[dev_mask].
+    """
+    doc_groups = _groups(dev_split)
+    k = max(2, min(n_folds, len(doc_groups)))
+    fold_of_idx = np.zeros(len(dev_labels), dtype=int)
+    for g_idx, indices in enumerate(doc_groups):
+        for i in indices:
+            fold_of_idx[i] = g_idx % k
+
+    candidates: list[tuple[str, str, float | None]] = [
+        ("uniform", "linear", None),
+        ("uniform", "log", None),
+        ("nll-reg-0.1", "linear", 0.1),
+        ("nll-reg-0.1", "log", 0.1),
+        ("nll-reg-0.5", "linear", 0.5),
+        ("nll-reg-0.5", "log", 0.5),
+        ("nll-reg-2.0", "linear", 2.0),
+        ("nll-reg-2.0", "log", 2.0),
+    ]
+
+    sel_y = dev_labels[dev_mask]
+    sel_idx = np.arange(len(sel_y))
+    best_blend: tuple[float, str, str, float | None, np.ndarray] | None = None
+
+    for strat_name, blend_mode, reg in candidates:
+        oof_probs = np.zeros((len(dev_labels), len(ROLES)), dtype=np.float64)
+        for fold in range(k):
+            tr_m = dev_mask & (fold_of_idx != fold)
+            va_m = fold_of_idx == fold
+            if not np.any(tr_m) or not np.any(va_m):
+                continue
+            fold_tr_p: list[np.ndarray] = []
+            fold_va_p: list[np.ndarray] = []
+            for raw, is_logits in zip(dev_raw_list, is_logits_list):
+                if is_logits:
+                    t = fit_temperature(raw, dev_labels, tr_m)
+                    fold_tr_p.append(_softmax_np(raw, t))
+                    fold_va_p.append(_softmax_np(raw[va_m], t))
+                else:
+                    fold_tr_p.append(raw)
+                    fold_va_p.append(raw[va_m])
+            if reg is None:
+                w = np.full(len(dev_raw_list), 1.0 / len(dev_raw_list), dtype=np.float64)
+            else:
+                w = _optimize_weights_nll(fold_tr_p, dev_labels, tr_m, blend_mode, reg=reg)
+            oof_probs[va_m] = _blend_probs(fold_va_p, w, mode=blend_mode)
+        oof_nll = float(-np.mean(np.log(np.clip(oof_probs[dev_mask][sel_idx, sel_y], 1e-12, 1.0))))
+        if best_blend is None or oof_nll < best_blend[0]:
+            best_blend = (oof_nll, strat_name, blend_mode, reg, oof_probs)
+
+    assert best_blend is not None
+    oof_nll, strat_name, blend_mode, reg, best_oof_probs = best_blend
+
+    best_tw = 0.0
+    best_oof_metrics: dict[str, Any] | None = None
+    best_tw_score: tuple[float, float] | None = None
+    for tw in (0.0, 0.15, 0.3, 0.5):
+        pred = decode_split(best_oof_probs, dev_split, log_transition, log_start, tw)
+        m = compute_metrics(sel_y, pred[dev_mask])
+        sc = (round(0.5 * (m["accuracy"] + m["macro_f1"]), 6), m["accuracy"])
+        if best_tw_score is None or sc > best_tw_score:
+            best_tw_score = sc
+            best_tw = tw
+            best_oof_metrics = {
+                "n": int(dev_mask.sum()),
+                "oof_nll": round(oof_nll, 4),
+                "accuracy": m["accuracy"],
+                "macro_f1": m["macro_f1"],
+                "weighted_f1": m["weighted_f1"],
+            }
+    assert best_oof_metrics is not None
+    return strat_name, blend_mode, reg, best_tw, oof_nll, best_oof_metrics
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -365,6 +454,8 @@ def main(argv: list[str] | None = None) -> int:
         dev_mask = np.ones(len(dev_labels), dtype=bool)
 
     comp_names: list[str] = []
+    dev_raw_list: list[np.ndarray] = []
+    is_logits_list: list[bool] = []
     dev_probs_list: list[np.ndarray] = []
     test_probs_list: list[np.ndarray] = []
     temperatures: dict[str, float] = {}
@@ -386,6 +477,8 @@ def main(argv: list[str] | None = None) -> int:
                 dev_p = dev_arr
                 test_p = test_arr
             comp_names.append(name)
+            dev_raw_list.append(dev_arr)
+            is_logits_list.append(is_logits)
             dev_probs_list.append(dev_p)
             test_probs_list.append(test_p)
             temperatures[name] = round(temp, 4)
@@ -399,10 +492,14 @@ def main(argv: list[str] | None = None) -> int:
             if tfidf_path.exists():
                 dev_t = tfidf_probabilities(tfidf_path, bundle.dev)
                 test_t = tfidf_probabilities(tfidf_path, bundle.test)
-                temp = fit_temperature(np.log(np.clip(dev_t, 1e-12, 1.0)), dev_labels, dev_mask)
-                dev_p = _softmax_np(np.log(np.clip(dev_t, 1e-12, 1.0)), temp)
-                test_p = _softmax_np(np.log(np.clip(test_t, 1e-12, 1.0)), temp)
+                dev_log_t = np.log(np.clip(dev_t, 1e-12, 1.0))
+                test_log_t = np.log(np.clip(test_t, 1e-12, 1.0))
+                temp = fit_temperature(dev_log_t, dev_labels, dev_mask)
+                dev_p = _softmax_np(dev_log_t, temp)
+                test_p = _softmax_np(test_log_t, temp)
                 comp_names.append("tfidf_svm")
+                dev_raw_list.append(dev_log_t)
+                is_logits_list.append(True)
                 dev_probs_list.append(dev_p)
                 test_probs_list.append(test_p)
                 temperatures["tfidf_svm"] = round(temp, 4)
@@ -421,73 +518,60 @@ def main(argv: list[str] | None = None) -> int:
         dev_tfidf = tfidf_probabilities(tfidf_path, bundle.dev)
         test_tfidf = tfidf_probabilities(tfidf_path, bundle.test)
         comp_names = ["doc", "sent", "tfidf"]
+        dev_raw_list = [dev_doc, dev_sent, dev_tfidf]
+        is_logits_list = [False, False, False]
         dev_probs_list = [dev_doc, dev_sent, dev_tfidf]
         test_probs_list = [test_doc, test_sent, test_tfidf]
         temperatures = {name: 1.0 for name in comp_names}
 
     log_transition, log_start = transition_matrix(bundle.train, alpha=1.0, use_confidences=True)
 
-    # Low-variance, statistically principled candidate ensemble strategies fit strictly on dev[dev_mask]:
-    # 1) Uniform across calibrated components (linear & log-prob)
-    # 2) Regularized NLL-optimal simplex weights (linear & log-prob)
-    # Avoid coarse discrete argmax grid-search over >3 models, which can overfit small dev sets.
-    uniform_w = np.full(len(comp_names), 1.0 / len(comp_names), dtype=np.float64)
-    nll_lin_w = _optimize_weights_nll(dev_probs_list, dev_labels, dev_mask, "linear")
-    nll_log_w = _optimize_weights_nll(dev_probs_list, dev_labels, dev_mask, "log")
-    candidate_configs: list[tuple[str, str, np.ndarray]] = [
-        ("uniform", "linear", uniform_w),
-        ("uniform", "log", uniform_w),
-        ("nll-opt", "linear", nll_lin_w),
-        ("nll-opt", "log", nll_log_w),
-    ]
-    if len(comp_names) <= 3:
-        for grid_w in _weight_grid(len(comp_names), step=0.1):
-            arr_w = np.asarray(grid_w, dtype=np.float64)
-            candidate_configs.append(("grid", "linear", arr_w))
+    # Select weighting regularization, blend mode, and Viterbi transition strength
+    # strictly via 5-fold document-grouped out-of-fold CV on dev[dev_mask] (zero test leakage).
+    strategy, blend_mode, reg, transition_weight, oof_nll, oof_metrics = _select_strategy_oof(
+        dev_raw_list,
+        is_logits_list,
+        dev_labels,
+        dev_mask,
+        bundle.dev,
+        log_transition,
+        log_start,
+        n_folds=5,
+    )
+    if reg is None:
+        weights = np.full(len(comp_names), 1.0 / len(comp_names), dtype=np.float64)
+    else:
+        weights = _optimize_weights_nll(dev_probs_list, dev_labels, dev_mask, blend_mode, reg=reg)
 
-    # Select strategy & transition strength by NLL + (acc + mf1) on dev[dev_mask].
-    best: dict[str, Any] | None = None
-    sel_y = dev_labels[dev_mask]
-    sel_idx = np.arange(len(sel_y))
-    for strategy, blend_mode, weights in candidate_configs:
-        dev_prob = _blend_probs(dev_probs_list, weights, mode=blend_mode)
-        dev_nll = float(-np.mean(np.log(np.clip(dev_prob[dev_mask][sel_idx, sel_y], 1e-12, 1.0))))
-        for transition_weight in (0.0, 0.15, 0.3, 0.5, 0.75, 1.0):
-            predicted = decode_split(dev_prob, bundle.dev, log_transition, log_start, transition_weight)
-            sel_metrics = compute_metrics(sel_y, predicted[dev_mask])
-            full_metrics = compute_metrics(dev_labels, predicted)
-            composite = 0.5 * (sel_metrics["accuracy"] + sel_metrics["macro_f1"]) - 0.15 * dev_nll
-            score = (
-                round(composite, 6),
-                sel_metrics["accuracy"],
-                sel_metrics["macro_f1"],
-            )
-            if best is None or score > best["_score"]:
-                best = {
-                    "_score": score,
-                    "strategy": strategy,
-                    "blend_mode": blend_mode,
-                    "weights": {name: round(float(w), 4) for name, w in zip(comp_names, weights)},
-                    "weights_vec": weights.tolist(),
-                    "transition_weight": transition_weight,
-                    "dev_selected_nll": round(dev_nll, 4),
-                    "dev_selected": {
-                        "n": int(dev_mask.sum()),
-                        "min_conf": args.dev_min_conf,
-                        "accuracy": sel_metrics["accuracy"],
-                        "macro_f1": sel_metrics["macro_f1"],
-                        "weighted_f1": sel_metrics["weighted_f1"],
-                    },
-                    "dev_all": {
-                        "accuracy": full_metrics["accuracy"],
-                        "macro_f1": full_metrics["macro_f1"],
-                        "weighted_f1": full_metrics["weighted_f1"],
-                    },
-                }
-    assert best is not None
+    dev_prob = _blend_probs(dev_probs_list, weights, mode=blend_mode)
+    predicted_dev = decode_split(dev_prob, bundle.dev, log_transition, log_start, transition_weight)
+    sel_metrics = compute_metrics(dev_labels[dev_mask], predicted_dev[dev_mask])
+    full_metrics = compute_metrics(dev_labels, predicted_dev)
+    best = {
+        "strategy": strategy,
+        "blend_mode": blend_mode,
+        "reg": reg,
+        "weights": {name: round(float(w), 4) for name, w in zip(comp_names, weights)},
+        "weights_vec": weights.tolist(),
+        "transition_weight": transition_weight,
+        "dev_oof_nll": round(oof_nll, 4),
+        "dev_oof": oof_metrics,
+        "dev_selected": {
+            "n": int(dev_mask.sum()),
+            "min_conf": args.dev_min_conf,
+            "accuracy": sel_metrics["accuracy"],
+            "macro_f1": sel_metrics["macro_f1"],
+            "weighted_f1": sel_metrics["weighted_f1"],
+        },
+        "dev_all": {
+            "accuracy": full_metrics["accuracy"],
+            "macro_f1": full_metrics["macro_f1"],
+            "weighted_f1": full_metrics["weighted_f1"],
+        },
+    }
     print(
-        "[ensemble] best dev config:",
-        json.dumps({k: v for k, v in best.items() if not k.startswith("_")}, indent=2),
+        "[ensemble] best OOF-CV dev config:",
+        json.dumps(best, indent=2),
     )
 
     test_prob = _blend_probs(test_probs_list, best["weights_vec"], mode=best["blend_mode"])
@@ -506,14 +590,16 @@ def main(argv: list[str] | None = None) -> int:
         "model": args.model_name,
         "components": comp_names,
         "temperatures": temperatures,
+        "strategy": best["strategy"],
         "blend_mode": best["blend_mode"],
         "weights": best["weights"],
         "transition_weight": best["transition_weight"],
+        "dev_oof": best["dev_oof"],
         "dev_selected": best["dev_selected"],
         "dev_all": best["dev_all"],
         "test_metrics": test_metrics,
         "transition_matrix": np.exp(log_transition).round(4).tolist(),
-        "note": "Temperatures, blend weights, and transition strength selected strictly on dev (high-conf subset); official test evaluated once.",
+        "note": "Temperatures, ridge blend regularization, blend mode, and transition strength selected strictly via 5-fold document-grouped OOF CV on dev (conf>=0.6); official test evaluated once.",
     }
     config_path = artifacts_dir / args.output_json
     config_path.write_text(json.dumps(config, indent=2))

@@ -1,11 +1,21 @@
 | Dataset | Model | Accuracy | Macro-F1 | Weighted-F1 | Train samples | Artifact |
 |---|---|---:|---:|---:|---:|---|
+| csabstruct | deberta_v3_large_doc_csabstruct | 0.8436 | 0.8344 | 0.8416 | 11,333 | `ml/artifacts/deberta_v3_large_doc_csabstruct` |
+| csabstruct | electra_large_doc_csabstruct | 0.8288 | 0.8142 | 0.8285 | 11,333 | `ml/artifacts/electra_large_doc_csabstruct` |
 | csabstruct | ensemble-doc-sent-tfidf | 0.8354 | 0.8047 | 0.8318 | 11,333 | `ml/artifacts/ensemble_csabstruct.json` |
 | csabstruct | ensemble-large-multiseed | 0.8399 | 0.8147 | 0.8375 | 11,333 | `ml/artifacts/ensemble_large_final.json` |
+| csabstruct | ensemble-seq-doc | 0.8480 | 0.8331 | 0.8455 | 11,333 | `ml/artifacts/ensemble_csabstruct.json` |
+| csabstruct | ensemble-seq-doc-oof | 0.8466 | 0.8322 | 0.8448 | 11,333 | `ml/artifacts/ensemble_csabstruct.json` |
+| csabstruct | roberta_large_doc_csabstruct | 0.8354 | 0.8205 | 0.8341 | 11,333 | `ml/artifacts/roberta_large_doc_csabstruct` |
 | csabstruct | scibert | 0.7606 | 0.7498 | 0.7591 | 11,333 | `ml/artifacts/scibert_csabstruct` |
 | csabstruct | scibert-doc | 0.8095 | 0.7892 | 0.8083 | 11,333 | `ml/artifacts/scibert_doc_csabstruct` |
+| csabstruct | scibert_doc_csabstruct | 0.8443 | 0.8254 | 0.8437 | 11,333 | `ml/artifacts/scibert_doc_csabstruct` |
+| csabstruct | scibert_pubmed_transfer_csabstruct | 0.8317 | 0.8128 | 0.8292 | 11,333 | `ml/artifacts/scibert_pubmed_transfer_csabstruct` |
+| csabstruct | scideberta_doc_csabstruct | 0.8391 | 0.8272 | 0.8370 | 11,333 | `ml/artifacts/scideberta_doc_csabstruct` |
+| csabstruct | specter2_doc_csabstruct | 0.8428 | 0.8290 | 0.8426 | 11,333 | `ml/artifacts/specter2_doc_csabstruct` |
 | csabstruct | tfidf-svm | 0.7798 | 0.7644 | 0.7787 | 11,333 | `ml/artifacts/tfidf_svm_csabstruct.joblib` |
 | pubmed | scibert | 0.8788 | 0.8224 | 0.8771 | 180,040 | `ml/artifacts/scibert_pubmed` |
+| pubmed | scibert-doc | 0.9325 | 0.8838 | 0.9316 | 176,642 | `ml/artifacts/scibert_doc_pubmed` |
 | pubmed | tfidf-rf | 0.8710 | 0.8256 | 0.8705 | 180,040 | — (regenerate) |
 | pubmed | tfidf-svm | 0.8856 | 0.8356 | 0.8849 | 180,040 | `ml/artifacts/tfidf_svm_pubmed.joblib` |
 | synthetic | tfidf-rf | 1.0000 | 1.0000 | 1.0000 | 300 | `ml/artifacts/tfidf_rf_synthetic.joblib` |

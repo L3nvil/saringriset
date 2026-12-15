@@ -1,97 +1,126 @@
 {
-  "generated_at": "2026-12-14T12:53:15+00:00",
+  "generated_at": "2026-12-15T05:55:53+00:00",
   "dataset": "csabstruct",
+  "model": "ensemble-seq-doc",
   "components": [
-    "document-scibert",
-    "sentence-scibert",
-    "tfidf-svm"
+    "scibert_doc_csabstruct",
+    "scibert_pubmed_transfer_csabstruct",
+    "scideberta_doc_csabstruct",
+    "specter2_doc_csabstruct",
+    "deberta_v3_large_doc_csabstruct",
+    "roberta_large_doc_csabstruct",
+    "electra_large_doc_csabstruct"
   ],
-  "weights": {
-    "doc": 0.3,
-    "sent": 0.1,
-    "tfidf": 0.6
+  "temperatures": {
+    "scibert_doc_csabstruct": 0.9535,
+    "scibert_pubmed_transfer_csabstruct": 0.9854,
+    "scideberta_doc_csabstruct": 1.0329,
+    "specter2_doc_csabstruct": 0.9734,
+    "deberta_v3_large_doc_csabstruct": 0.9179,
+    "roberta_large_doc_csabstruct": 1.0072,
+    "electra_large_doc_csabstruct": 0.9563
   },
-  "transition_weight": 0.25,
-  "dev_accuracy": 0.6955,
-  "dev_macro_f1": 0.6473,
+  "blend_mode": "log",
+  "weights": {
+    "scibert_doc_csabstruct": 0.0441,
+    "scibert_pubmed_transfer_csabstruct": 0.1662,
+    "scideberta_doc_csabstruct": 0.1113,
+    "specter2_doc_csabstruct": 0.0394,
+    "deberta_v3_large_doc_csabstruct": 0.2931,
+    "roberta_large_doc_csabstruct": 0.2183,
+    "electra_large_doc_csabstruct": 0.1276
+  },
+  "transition_weight": 0.15,
+  "dev_selected": {
+    "n": 1063,
+    "min_conf": 0.6,
+    "accuracy": 0.8561,
+    "macro_f1": 0.8326,
+    "weighted_f1": 0.8535
+  },
+  "dev_all": {
+    "accuracy": 0.7088,
+    "macro_f1": 0.6876,
+    "weighted_f1": 0.703
+  },
   "test_metrics": {
-    "accuracy": 0.8354,
-    "macro_f1": 0.8047,
-    "weighted_f1": 0.8318,
+    "accuracy": 0.848,
+    "macro_f1": 0.8331,
+    "weighted_f1": 0.8455,
     "per_class": {
       "BACKGROUND": {
-        "precision": 0.8913,
-        "recall": 0.8986,
-        "f1": 0.8949,
+        "precision": 0.901,
+        "recall": 0.9047,
+        "f1": 0.9028,
         "support": 493
       },
       "OBJECTIVE": {
-        "precision": 0.7545,
-        "recall": 0.5355,
-        "f1": 0.6264,
+        "precision": 0.7479,
+        "recall": 0.5742,
+        "f1": 0.6496,
         "support": 155
       },
       "METHODS": {
-        "precision": 0.8176,
-        "recall": 0.8409,
-        "f1": 0.829,
+        "precision": 0.8174,
+        "recall": 0.8504,
+        "f1": 0.8335,
         "support": 421
       },
       "RESULTS": {
-        "precision": 0.771,
-        "recall": 0.9224,
-        "f1": 0.8399,
+        "precision": 0.8174,
+        "recall": 0.8995,
+        "f1": 0.8565,
         "support": 219
       },
       "CONCLUSIONS": {
-        "precision": 0.9574,
-        "recall": 0.7377,
-        "f1": 0.8333,
+        "precision": 0.9643,
+        "recall": 0.8852,
+        "f1": 0.9231,
         "support": 61
       }
     },
     "classification_report": {
       "BACKGROUND": {
-        "precision": 0.8913480885311871,
-        "recall": 0.8985801217038539,
-        "f1-score": 0.8949494949494949,
+        "precision": 0.901010101010101,
+        "recall": 0.9046653144016227,
+        "f1-score": 0.902834008097166,
         "support": 493.0
       },
       "OBJECTIVE": {
-        "precision": 0.7545454545454545,
-        "recall": 0.535483870967742,
-        "f1-score": 0.6264150943396226,
+        "precision": 0.7478991596638656,
+        "recall": 0.5741935483870968,
+        "f1-score": 0.6496350364963503,
         "support": 155.0
       },
       "METHODS": {
-        "precision": 0.8175519630484989,
-        "recall": 0.8408551068883611,
-        "f1-score": 0.8290398126463701,
+        "precision": 0.817351598173516,
+        "recall": 0.850356294536817,
+        "f1-score": 0.8335273573923166,
         "support": 421.0
       },
       "RESULTS": {
-        "precision": 0.7709923664122137,
-        "recall": 0.9223744292237442,
-        "f1-score": 0.83991683991684,
+        "precision": 0.8174273858921162,
+        "recall": 0.8995433789954338,
+        "f1-score": 0.8565217391304348,
         "support": 219.0
       },
       "CONCLUSIONS": {
-        "precision": 0.9574468085106383,
-        "recall": 0.7377049180327869,
-        "f1-score": 0.8333333333333334,
+        "precision": 0.9642857142857143,
+        "recall": 0.8852459016393442,
+        "f1-score": 0.9230769230769231,
         "support": 61.0
       },
-      "accuracy": 0.8354336545589326,
+      "accuracy": 0.8480355819125278,
       "macro avg": {
-        "precision": 0.8383769362095984,
-        "recall": 0.7869996893632976,
-        "f1-score": 0.8047309150371321,
+        "precision": 0.8495947918050627,
+        "recall": 0.8228008875920627,
+        "f1-score": 0.8331190128386382,
         "support": 1349.0
       },
       "weighted avg": {
-        "precision": 0.8360490089749907,
-        "recall": 0.8354336545589326,
-        "f1-score": 0.8318052802312718,
+        "precision": 0.8466014814371619,
+        "recall": 0.8480355819125278,
+        "f1-score": 0.8455089453582357,
         "support": 1349.0
       }
     },
@@ -100,40 +129,40 @@
   },
   "transition_matrix": [
     [
-      0.5388,
-      0.1901,
-      0.2124,
-      0.05,
-      0.0087
+      0.6408,
+      0.1699,
+      0.1548,
+      0.0287,
+      0.0058
     ],
     [
-      0.0987,
-      0.2107,
-      0.5359,
-      0.1381,
-      0.0166
+      0.0849,
+      0.194,
+      0.5918,
+      0.1109,
+      0.0185
     ],
     [
-      0.0354,
-      0.0401,
-      0.5748,
-      0.3297,
-      0.0201
+      0.0227,
+      0.0258,
+      0.6131,
+      0.3192,
+      0.0192
     ],
     [
-      0.024,
-      0.0349,
-      0.1295,
-      0.7171,
-      0.0946
+      0.0176,
+      0.0243,
+      0.0894,
+      0.7506,
+      0.1182
     ],
     [
-      0.1402,
-      0.0427,
-      0.122,
-      0.122,
-      0.5732
+      0.1355,
+      0.0317,
+      0.0907,
+      0.0886,
+      0.6534
     ]
   ],
-  "note": "Weights and transition strength selected on dev; test evaluated once."
+  "note": "Temperatures, blend weights, and transition strength selected strictly on dev (high-conf subset); official test evaluated once."
 }

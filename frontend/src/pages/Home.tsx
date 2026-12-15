@@ -440,7 +440,7 @@ export default function Home() {
             {/* Upper hero band: headline on the left, open journal illustration aligned at eye level on the right */}
             <div className="relative">
               <div
-                className="pointer-events-none absolute -top-6 right-0 hidden h-[420px] w-[56%] max-w-[780px] lg:block xl:-top-8 xl:h-[460px]"
+                className="pointer-events-none absolute -top-20 -right-4 hidden h-[560px] w-[82%] max-w-[1040px] lg:block xl:-top-24 xl:-right-6 xl:h-[620px] xl:max-w-[1140px]"
                 aria-hidden="true"
               >
                 <img
@@ -448,12 +448,12 @@ export default function Home() {
                   alt=""
                   width={1408}
                   height={768}
-                  className="h-full w-full object-cover object-[100%_28%] opacity-95"
+                  className="h-full w-full object-contain object-right-top opacity-95"
                   style={{
                     maskImage:
-                      "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 20%, #000 38%), linear-gradient(to bottom, #000 78%, transparent 100%)",
+                      "linear-gradient(to right, transparent 0%, transparent 42%, #000 56%), linear-gradient(to bottom, #000 80%, transparent 100%)",
                     WebkitMaskImage:
-                      "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 20%, #000 38%), linear-gradient(to bottom, #000 78%, transparent 100%)",
+                      "linear-gradient(to right, transparent 0%, transparent 42%, #000 56%), linear-gradient(to bottom, #000 80%, transparent 100%)",
                     maskComposite: "intersect",
                     WebkitMaskComposite: "source-in",
                   }}

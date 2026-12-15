@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent } from "react";
 import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  BookmarkCheck,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Menu,
+  Plus,
+  ShieldCheck,
+  Upload,
+  X,
+} from "lucide-react";
+import BrandMark from "../components/BrandMark";
+import HeroMatrixPreview from "../components/HeroMatrixPreview";
 import MatrixTable from "../components/MatrixTable";
 import PaywallModal from "../components/PaywallModal";
 import PrivacyModal from "../components/PrivacyModal";
@@ -37,113 +51,36 @@ const DEFAULT_CONFIG: PublicConfig = {
   max_batch_files: 10,
 };
 
+interface BenchmarkSeries {
+  dataset: string;
+  splitNote: string;
+  rows: { model: string; accuracy: number; weightedF1: number; best?: boolean }[];
+}
+
+const MEASURED_BENCHMARKS: BenchmarkSeries[] = [
+  {
+    dataset: "PubMed 20k RCT",
+    splitNote: "180.040 kalimat latih · uji resmi",
+    rows: [
+      { model: "TF-IDF + LinearSVC (terstruktur)", accuracy: 88.6, weightedF1: 88.5, best: true },
+      { model: "SciBERT (fine-tuned kalimat)", accuracy: 87.9, weightedF1: 87.7 },
+      { model: "TF-IDF + RandomForest (100 trees)", accuracy: 87.1, weightedF1: 87.1 },
+    ],
+  },
+  {
+    dataset: "CSAbstruct",
+    splitNote: "11.333 kalimat latih · 5 peran",
+    rows: [
+      { model: "Large Ensemble + Viterbi", accuracy: 84.0, weightedF1: 83.8, best: true },
+      { model: "SciBERT Document-Level", accuracy: 81.0, weightedF1: 80.8 },
+      { model: "TF-IDF + LinearSVC (terstruktur)", accuracy: 78.0, weightedF1: 77.9 },
+    ],
+  },
+];
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function Logo() {
-  return (
-    <span className="flex items-center gap-2.5">
-      <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-pine-900 text-white shadow-sm">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-          <path
-            d="M6 3.75h8.25L18 7.5v12.75H6V3.75Z"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-          <path d="M14 3.75V7.5h4M9 11h6M9 14h6M9 17h3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-        <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-paper bg-amber-500" />
-      </span>
-      <span className="leading-none">
-        <span className="block font-display text-lg font-bold tracking-tight text-pine-950">
-          SaringRiset<span className="text-pine-600"> AI</span>
-        </span>
-        <span className="mt-0.5 block text-[9px] font-extrabold uppercase tracking-[0.18em] text-pine-900/40">
-          Literature Matrix
-        </span>
-      </span>
-    </span>
-  );
-}
-
-function HeroPreview() {
-  return (
-    <div className="relative mx-auto w-full max-w-lg">
-      <div className="absolute -left-3 top-10 hidden rotate-[-4deg] rounded-xl border border-pine-900/10 bg-white px-3 py-2 text-[10px] font-bold text-pine-800 shadow-card sm:block">
-        100% verbatim
-      </div>
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-pine-900/10 bg-pine-950 px-4 py-2.5">
-          <div className="flex gap-1.5" aria-hidden="true">
-            <span className="h-2 w-2 rounded-full bg-red-400" />
-            <span className="h-2 w-2 rounded-full bg-amber-400" />
-            <span className="h-2 w-2 rounded-full bg-pine-400" />
-          </div>
-          <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/60">
-            Ilustrasi tampilan
-          </span>
-        </div>
-        <div className="p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="h-2.5 w-32 rounded bg-pine-900/15" />
-            <div className="rounded-full bg-pine-50 px-2 py-1 text-[9px] font-bold text-pine-700">
-              10 PDF
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {["Latar", "Tujuan", "Metode", "Hasil", "Kesimpulan"].map((label, index) => (
-              <div
-                key={label}
-                className={`rounded-lg border p-2 ${
-                  index === 3
-                    ? "col-span-2 border-pine-600/30 bg-pine-50"
-                    : "border-pine-900/10 bg-white"
-                }`}
-              >
-                <div className="text-[8px] font-extrabold uppercase tracking-wider text-pine-700">
-                  {label}
-                </div>
-                <div className="mt-1.5 space-y-1" aria-hidden="true">
-                  <div className="h-1.5 w-full rounded bg-pine-900/15" />
-                  <div className="h-1.5 w-4/5 rounded bg-pine-900/10" />
-                </div>
-                {index === 3 && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1">
-                    <span className="rounded bg-pine-900 px-1.5 py-0.5 font-mono text-[8px] font-bold text-white">
-                      [p. 4]
-                    </span>
-                    <span className="rounded-full border border-pine-600/20 bg-white px-1.5 py-0.5 text-[8px] font-bold text-pine-700">
-                      91% yakin
-                    </span>
-                  </div>
-                )}
-              </div>
-            ))}
-            <div className="rounded-lg border border-dashed border-pine-900/15 p-2">
-              <div className="text-[8px] font-extrabold uppercase tracking-wider text-pine-900/35">
-                kosong
-              </div>
-              <div className="mt-1.5 text-[8px] leading-tight text-pine-900/35">bukan karangan</div>
-            </div>
-          </div>
-          <div className="mt-3 flex items-center justify-between rounded-lg bg-paper px-2.5 py-2">
-            <span className="text-[9px] font-semibold text-pine-900/55">
-              Kalimat asli • halaman • confidence
-            </span>
-            <span className="rounded-md bg-pine-800 px-2 py-1 text-[8px] font-bold text-white">
-              Ekspor .xlsx
-            </span>
-          </div>
-        </div>
-      </div>
-      <div className="absolute -bottom-4 right-4 rotate-[3deg] rounded-xl border border-pine-900/10 bg-amber-400 px-3 py-2 text-[10px] font-extrabold text-pine-950 shadow-card">
-        Tanpa sitasi karangan
-      </div>
-    </div>
-  );
 }
 
 export default function Home() {
@@ -158,6 +95,7 @@ export default function Home() {
   const [fileError, setFileError] = useState("");
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [exporting, setExporting] = useState<"xlsx" | "docx" | null>(null);
   const [toast, setToast] = useState("");
   const [backendIssue, setBackendIssue] = useState(false);
@@ -245,7 +183,9 @@ export default function Home() {
         if (
           !merged.some(
             (item) =>
-              item.name === file.name && item.size === file.size && item.lastModified === file.lastModified,
+              item.name === file.name &&
+              item.size === file.size &&
+              item.lastModified === file.lastModified,
           )
         ) {
           merged.push(file);
@@ -301,7 +241,7 @@ export default function Home() {
       if (response.paywall) {
         setError("Sebagian PDF tidak diproses karena kuota habis. Sisa hasil tetap ditampilkan.");
       }
-      showToast("Matriks berhasil disusun.");
+      showToast("Matriks berhasil disusun");
     } catch (caught) {
       if (caught instanceof ApiError) {
         if (caught.status === 402) {
@@ -325,7 +265,7 @@ export default function Home() {
     setError("");
     try {
       await exportMatrix(format, result.papers, result.job_id);
-      showToast(`File .${format} berhasil diunduh.`);
+      showToast(`File .${format} berhasil diunduh`);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Ekspor gagal. Coba lagi.");
     } finally {
@@ -335,176 +275,263 @@ export default function Home() {
 
   function onRedeemed(response: CreditsResponse) {
     setBalance(response.balance);
-    showToast(`${response.balance.total_remaining} PDF siap digunakan.`);
+    showToast(`${response.balance.total_remaining} PDF siap digunakan`);
   }
 
   function onDeleted() {
     setResult(null);
     setFiles([]);
     setError("");
-    setBalance({ free_remaining: 0, free_limit: config.free_pdf_limit, paid_credits: 0, total_remaining: 0 });
+    setBalance({
+      free_remaining: 0,
+      free_limit: config.free_pdf_limit,
+      paid_credits: 0,
+      total_remaining: 0,
+    });
     void refreshCredits();
   }
 
   const remaining = balance?.total_remaining;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-canvas text-ink">
       <a
         href="#upload"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-pine-900 focus:px-4 focus:py-2 focus:text-white"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-pine focus:px-4 focus:py-2 focus:text-surface"
       >
         Lompat ke unggah PDF
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-pine-900/10 bg-paper/85 backdrop-blur-md">
-        <div className="container-page flex h-16 items-center justify-between gap-3">
-          <Link to="/" aria-label="SaringRiset AI — beranda">
-            <Logo />
+      {/* Quiet navigation */}
+      <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/95 backdrop-blur-sm">
+        <div className="container-page flex h-16 items-center justify-between gap-4">
+          <Link to="/" aria-label="SaringRiset AI beranda" className="shrink-0">
+            <BrandMark />
           </Link>
-          <nav className="hidden items-center gap-6 text-[12px] font-bold text-pine-900/60 md:flex" aria-label="Navigasi utama">
-            <a href="#cara-kerja" className="transition hover:text-pine-900">
+
+          <nav className="hidden items-center gap-6 text-sm text-secondary md:flex" aria-label="Navigasi utama">
+            <a
+              href="#cara-kerja"
+              className="transition-colors duration-150 ease-archival hover:text-ink"
+            >
               Cara kerja
             </a>
-            <a href="#benchmark" className="transition hover:text-pine-900">
+            <a
+              href="#benchmark"
+              className="transition-colors duration-150 ease-archival hover:text-ink"
+            >
               Benchmark
             </a>
-            <button type="button" onClick={() => setPrivacyOpen(true)} className="transition hover:text-pine-900">
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(true)}
+              className="transition-colors duration-150 ease-archival hover:text-ink"
+            >
               Privasi
             </button>
-            <Link to="/admin" className="transition hover:text-pine-900">
+            <Link
+              to="/admin"
+              className="transition-colors duration-150 ease-archival hover:text-ink"
+            >
               Admin
             </Link>
           </nav>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
-              className="group inline-flex items-center gap-2 rounded-full border border-pine-900/10 bg-white px-3 py-2 text-[11px] font-bold text-pine-900 shadow-sm transition hover:border-pine-900/25"
+              className="hidden h-9 items-center gap-2 rounded-lg border border-hairline bg-surface px-3 font-mono text-xs text-secondary tabular transition-colors duration-150 ease-archival hover:border-hairline-strong hover:text-ink sm:inline-flex"
               title="Sisa kuota PDF Anda"
             >
-              <span className="h-2 w-2 rounded-full bg-pine-500 group-hover:animate-pulse-soft" aria-hidden="true" />
-              {remaining === undefined ? "Memuat kuota…" : `${remaining} PDF tersisa`}
+              <span>
+                {remaining === undefined ? "Memuat kuota…" : `${remaining} PDF tersisa`}
+              </span>
               {balance && balance.paid_credits > 0 ? (
-                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] text-amber-800">
-                  +{balance.paid_credits}
-                </span>
+                <span className="text-pine">+{balance.paid_credits}</span>
               ) : null}
             </button>
-            <button type="button" onClick={() => setPrivacyOpen(true)} className="btn-ghost hidden px-3 py-2 text-[11px] sm:inline-flex">
-              Data saya
+            <a href="#upload" className="btn-nav btn-primary hidden sm:inline-flex">
+              Unggah PDF
+            </a>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline bg-surface text-ink md:hidden"
+              aria-label={mobileMenuOpen ? "Tutup menu" : "Buka menu"}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? (
+                <X size={18} strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <Menu size={18} strokeWidth={1.5} aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="border-t border-hairline bg-surface px-6 py-4 md:hidden">
+            <div className="flex flex-col gap-3 text-sm text-secondary">
+              <a
+                href="#cara-kerja"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1 text-ink"
+              >
+                Cara kerja
+              </a>
+              <a
+                href="#benchmark"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1 text-ink"
+              >
+                Benchmark
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setPrivacyOpen(true);
+                }}
+                className="py-1 text-left text-ink"
+              >
+                Privasi
+              </button>
+              <Link
+                to="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="py-1 text-ink"
+              >
+                Admin
+              </Link>
+              <div className="mt-2 flex items-center justify-between border-t border-hairline pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setPaywallOpen(true);
+                  }}
+                  className="font-mono text-xs text-secondary tabular"
+                >
+                  {remaining === undefined ? "Memuat kuota…" : `${remaining} PDF tersisa`}
+                </button>
+                <a
+                  href="#upload"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="btn-nav btn-primary"
+                >
+                  Unggah PDF
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       {backendIssue && (
-        <div className="border-b border-amber-600/20 bg-amber-50">
-          <div className="container-page py-2 text-center text-[11px] font-semibold text-amber-900">
-            Server API belum terhubung. Jika memakai Docker, pastikan backend berjalan di port 8000.
+        <div className="border-b border-caution/20 bg-caution-soft">
+          <div className="container-page py-2 text-center text-xs text-caution">
+            Server API belum terhubung. Pastikan backend berjalan di port 8001 atau 8000.
           </div>
         </div>
       )}
 
       <main>
-        {/* Hero */}
-        <section className="relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-0 bg-grid-paper bg-[size:36px_36px] opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent_80%)]" />
-          <div className="container-page relative grid items-center gap-12 pb-16 pt-12 lg:grid-cols-[1.08fr_0.92fr] lg:pb-24 lg:pt-20">
-            <div className="animate-fade-up">
-              <span className="eyebrow">
-                <span className="h-1.5 w-1.5 rounded-full bg-pine-600" aria-hidden="true" />
-                Zero-hallucination · ekstraktif
-              </span>
-              <h1 className="mt-5 font-display text-[2.6rem] font-bold leading-[1.02] tracking-tight text-pine-950 sm:text-6xl">
-                Review 10 jurnal,
-                <br />
-                <span className="relative inline-block">
-                  <span className="relative z-10">tanpa takut</span>
-                  <span className="absolute inset-x-0 bottom-1.5 z-0 h-3 -rotate-1 bg-amber-400/70" aria-hidden="true" />
-                </span>{" "}
-                sitasi karangan.
+        {/* Hero scene + interactive matrix preview rising from the lower edge */}
+        <section className="relative overflow-hidden border-b border-hairline bg-canvas">
+          {/* Editorial desk illustration on the right, seamlessly masked into #f7f4ee */}
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 hidden w-[72%] max-w-[1040px] lg:block"
+            aria-hidden="true"
+          >
+            <img
+              src="/hero-desk.jpg"
+              alt=""
+              width={1408}
+              height={768}
+              className="h-full w-full object-cover object-right-top opacity-95"
+              style={{
+                maskImage:
+                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.4) 22%, #000 46%), linear-gradient(to bottom, #000 62%, transparent 98%)",
+                WebkitMaskImage:
+                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.4) 22%, #000 46%), linear-gradient(to bottom, #000 62%, transparent 98%)",
+                maskComposite: "intersect",
+                WebkitMaskComposite: "source-in",
+              }}
+            />
+          </div>
+
+          <div className="container-page relative pt-12 sm:pt-16 lg:pt-24">
+            <div className="max-w-2xl animate-fade-up">
+              <h1 className="font-display text-[40px] font-normal leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] lg:text-[64px]">
+                Review 10 jurnal tanpa takut sitasi karangan
               </h1>
-              <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-pine-900/70 sm:text-base">
-                SaringRiset AI menyusun <strong className="font-bold text-pine-950">Literature Matrix</strong> dari
-                tumpukan PDF — setiap sel berisi kalimat asli, halaman persisnya, dan skor keyakinan model.
-                Bukan ringkasan AI. Bukan sitasi rekaan.
+              <p className="mt-5 max-w-[36rem] text-lg leading-[1.6] text-secondary">
+                SaringRiset AI menyusun Literature Matrix langsung dari teks PDF Anda — setiap sel
+                adalah kalimat asli, lengkap dengan halaman persisnya dan skor keyakinan model.
               </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <a href="#upload" className="btn-primary px-5 py-3 text-[13px]">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <a href="#upload" className="btn-hero btn-primary">
                   Mulai dengan {config.free_pdf_limit} PDF gratis
-                  <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                    <path d="M10.7 3.3a1 1 0 0 0-1.4 1.4L13.6 9H3a1 1 0 1 0 0 2h10.6l-4.3 4.3a1 1 0 0 0 1.4 1.4l6-6a1 1 0 0 0 0-1.4l-6-6Z" />
-                  </svg>
+                  <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
                 </a>
-                <a href="#cara-kerja" className="btn-ghost px-5 py-3 text-[13px]">
+                <a href="#cara-kerja" className="btn-hero btn-secondary">
                   Lihat cara kerjanya
                 </a>
               </div>
-              <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold text-pine-900/55">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckIcon /> Tanpa API LLM
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckIcon /> Ekspor .xlsx & .docx
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckIcon /> Indonesia & English
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckIcon /> UU PDP No. 27/2022
-                </span>
-              </div>
             </div>
-            <div className="animate-fade-up lg:pl-6" style={{ animationDelay: "80ms" }}>
-              <HeroPreview />
+
+            {/* Real product preview anchored at bottom edge of hero */}
+            <div className="mt-12 lg:mt-16">
+              <HeroMatrixPreview />
             </div>
           </div>
         </section>
 
-        {/* Stats strip */}
-        <section className="border-y border-pine-900/10 bg-white/60">
-          <div className="container-page grid grid-cols-2 divide-x divide-y divide-pine-900/10 sm:grid-cols-4 sm:divide-y-0">
+        {/* Quiet archival ledger facts */}
+        <section className="border-b border-hairline bg-surface">
+          <div className="container-page grid grid-cols-2 divide-x divide-y divide-hairline sm:grid-cols-4 sm:divide-y-0">
             {[
-              ["5", "peran retoris"],
-              ["100%", "kalimat verbatim"],
-              ["0", "LLM generatif"],
-              [formatIDR(config.pack_price_idr), `${config.pack_credits} PDF setelah gratis`],
+              ["5", "Peran retoris terstruktur"],
+              ["100%", "Kalimat verbatim dari PDF"],
+              ["0", "Panggilan LLM generatif"],
+              [formatIDR(config.pack_price_idr), `Per ${config.pack_credits} PDF tambahan`],
             ].map(([value, label]) => (
-              <div key={label} className="px-4 py-5 text-center sm:py-6">
-                <div className="font-display text-2xl font-bold text-pine-950">{value}</div>
-                <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.1em] text-pine-900/45">
-                  {label}
+              <div key={label} className="px-4 py-6 first:pl-0 sm:px-6">
+                <div className="font-display text-3xl font-normal leading-none text-ink tabular">
+                  {value}
                 </div>
+                <div className="mt-2 text-xs text-secondary">{label}</div>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Uploader */}
-        <section id="upload" className="scroll-mt-24 py-14 sm:py-20">
+        {/* Upload workbench */}
+        <section id="upload" className="scroll-mt-20 py-16 sm:py-24">
           <div className="container-page">
             <div className="mx-auto max-w-4xl">
-              <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <span className="eyebrow">Langkah 1 · unggah</span>
-                  <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950 sm:text-4xl">
-                    Satu batch. Satu matriks.
+                  <h2 className="font-display text-3xl font-normal tracking-[-0.02em] text-ink sm:text-4xl">
+                    Unggah batch PDF Anda
                   </h2>
-                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-pine-900/60">
-                    Tarik hingga {config.max_batch_files} PDF sekaligus (maks. {config.max_pdf_mb} MB per file).
-                    Skripsi, tesis, PKM, atau tugas makalah — semuanya diproses lokal di server.
+                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-secondary">
+                    Masukkan hingga {config.max_batch_files} file PDF sekaligus (maksimal{" "}
+                    {config.max_pdf_mb} MB per file). Semua teks diekstrak dan diklasifikasikan
+                    secara lokal di server ini.
                   </p>
                 </div>
-                <div className="rounded-xl border border-pine-900/10 bg-white px-3.5 py-2 text-right shadow-sm">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-pine-900/40">Sisa kuota</p>
-                  <p className="font-display text-xl font-bold text-pine-950">
-                    {remaining === undefined ? "—" : remaining} <span className="text-xs font-sans font-semibold text-pine-900/45">PDF</span>
+                <div className="shrink-0 rounded-lg border border-hairline bg-surface px-4 py-2.5 text-left sm:text-right">
+                  <p className="text-xs text-muted">Sisa kuota</p>
+                  <p className="mt-0.5 font-mono text-xl font-medium text-ink tabular">
+                    {remaining === undefined ? "—" : remaining}{" "}
+                    <span className="font-sans text-xs font-normal text-secondary">PDF</span>
                   </p>
                 </div>
               </div>
 
-              <form onSubmit={handleAnalyze} className="card p-4 sm:p-6">
+              <form onSubmit={handleAnalyze} className="surface-card p-6">
                 <div
                   onDragOver={(event) => {
                     event.preventDefault();
@@ -512,23 +539,21 @@ export default function Home() {
                   }}
                   onDragLeave={() => setDragActive(false)}
                   onDrop={onDrop}
-                  className={`relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-5 py-10 text-center transition ${
+                  className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-10 text-center transition-colors duration-150 ease-archival ${
                     dragActive
-                      ? "border-pine-600 bg-pine-50"
-                      : "border-pine-900/15 bg-paper/50 hover:border-pine-900/30 hover:bg-pine-50/40"
+                      ? "border-pine bg-pine-soft/50"
+                      : "border-hairline-strong bg-canvas/60 hover:border-pine/50 hover:bg-raised/40"
                   }`}
                 >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-pine-900 text-white shadow-sm">
-                    <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                      <path d="M12 16V4m0 0 4 4m-4-4L8 8" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15" strokeLinecap="round" />
-                    </svg>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-hairline bg-surface text-pine">
+                    <Upload size={18} strokeWidth={1.5} aria-hidden="true" />
                   </div>
-                  <p className="mt-4 text-sm font-extrabold text-pine-950">
-                    Tarik PDF ke sini, atau pilih manual
+                  <p className="mt-4 text-sm font-medium text-ink">
+                    Tarik file PDF ke area ini, atau pilih dari folder
                   </p>
-                  <p className="mt-1 text-[12px] text-pine-900/50">
-                    Hanya PDF berteks (bukan hasil pindai). Maks. {config.max_batch_files} file per batch.
+                  <p className="mt-1 text-xs text-muted">
+                    Khusus PDF berteks (bukan hasil pindai). Maksimal {config.max_batch_files} file
+                    per batch.
                   </p>
                   <input
                     ref={inputRef}
@@ -542,68 +567,75 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => inputRef.current?.click()}
-                    className="btn-ghost mt-4 bg-white"
+                    className="btn-secondary mt-5"
                   >
-                    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                      <path d="M10 2a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2h-6v6a1 1 0 1 1-2 0v-6H3a1 1 0 1 1 0-2h6V3a1 1 0 0 1 1-1Z" />
-                    </svg>
+                    <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
                     Pilih PDF
                   </button>
                 </div>
 
                 {fileError && (
-                  <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-900">
+                  <p
+                    role="alert"
+                    className="mt-4 rounded-lg border border-caution/20 bg-caution-soft px-3 py-2 text-xs font-medium text-caution"
+                  >
                     {fileError}
                   </p>
                 )}
 
                 {files.length > 0 && (
-                  <ul className="mt-4 space-y-2" aria-label="File yang dipilih">
+                  <ul
+                    className="mt-4 divide-y divide-hairline rounded-lg border border-hairline bg-surface"
+                    aria-label="File yang dipilih"
+                  >
                     {files.map((file, index) => (
                       <li
                         key={`${file.name}-${file.lastModified}-${index}`}
-                        className="flex items-center gap-3 rounded-xl border border-pine-900/10 bg-white px-3 py-2.5"
+                        className="flex h-12 items-center gap-3 px-3"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[9px] font-extrabold text-red-700">
-                          PDF
+                        <FileText
+                          size={16}
+                          strokeWidth={1.5}
+                          className="shrink-0 text-muted"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                          {file.name}
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12.5px] font-bold text-pine-950">{file.name}</span>
-                          <span className="text-[10px] text-pine-900/45">{formatBytes(file.size)}</span>
+                        <span className="shrink-0 font-mono text-xs text-muted tabular">
+                          {formatBytes(file.size)}
                         </span>
                         <button
                           type="button"
                           onClick={() => removeFile(index)}
-                          className="rounded-lg p-2 text-pine-900/40 transition hover:bg-red-50 hover:text-red-700"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors duration-150 ease-archival hover:bg-danger-soft hover:text-danger"
                           aria-label={`Hapus ${file.name}`}
                         >
-                          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-                          </svg>
+                          <X size={16} strokeWidth={1.5} aria-hidden="true" />
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
 
-                <div className="mt-5 rounded-xl border border-pine-900/10 bg-pine-50/50 p-3.5">
+                <div className="mt-5 rounded-lg border border-hairline bg-canvas p-4">
                   <label className="flex cursor-pointer items-start gap-3">
                     <input
                       type="checkbox"
                       checked={consent}
                       onChange={(event) => setConsent(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-pine-900/25 text-pine-700 focus:ring-pine-600"
+                      className="mt-1 h-4 w-4 rounded border-hairline-strong text-pine focus:ring-pine"
                     />
-                    <span className="text-[11.5px] leading-relaxed text-pine-900/70">
+                    <span className="text-xs leading-relaxed text-secondary">
                       Saya menyetujui pemrosesan file PDF untuk menyusun matriks sesuai{" "}
                       <button
                         type="button"
                         onClick={() => setPrivacyOpen(true)}
-                        className="font-bold text-pine-800 underline decoration-pine-400 underline-offset-2 hover:text-pine-950"
+                        className="font-medium text-pine underline underline-offset-2 hover:text-pine-hover"
                       >
                         Kebijakan Privasi & UU PDP No. 27/2022
                       </button>
-                      . Saya memahami bahwa PDF saya tidak dikirim ke layanan LLM mana pun.
+                      . PDF tidak dikirim ke layanan LLM mana pun.
                     </span>
                   </label>
                 </div>
@@ -611,11 +643,15 @@ export default function Home() {
                 {error && (
                   <div
                     role="alert"
-                    className="mt-3 flex flex-col justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-[12px] font-medium text-red-800 sm:flex-row sm:items-center"
+                    className="mt-4 flex flex-col justify-between gap-3 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-xs font-medium text-danger sm:flex-row sm:items-center"
                   >
                     <span>{error}</span>
                     {error.toLowerCase().includes("kuota") && (
-                      <button type="button" onClick={() => setPaywallOpen(true)} className="btn-accent shrink-0 px-3 py-1.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setPaywallOpen(true)}
+                        className="btn-nav btn-primary shrink-0"
+                      >
                         Buka paket
                       </button>
                     )}
@@ -623,40 +659,46 @@ export default function Home() {
                 )}
 
                 {result?.errors?.length ? (
-                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">
+                  <div className="mt-4 rounded-lg border border-caution/20 bg-caution-soft px-4 py-3">
+                    <p className="text-xs font-medium text-caution">
                       Sebagian file tidak diproses
                     </p>
-                    <ul className="mt-1.5 space-y-1 text-[11.5px] leading-relaxed text-amber-900/80">
+                    <ul className="mt-1.5 space-y-1 text-xs leading-relaxed text-ink">
                       {result.errors.map((item, index) => (
                         <li key={`${item.filename}-${index}`}>
-                          <strong>{item.filename}:</strong> {item.message}
+                          <strong className="font-medium">{item.filename}:</strong> {item.message}
                         </li>
                       ))}
                     </ul>
                   </div>
                 ) : null}
 
-                <div className="mt-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <p className="text-[11px] leading-relaxed text-pine-900/45">
-                    {files.length
-                      ? `${files.length} PDF siap diproses · menggunakan ${files.length} kuota`
-                      : "Belum ada file dipilih."}
-                    <br className="hidden sm:block" />
-                    Estimasi 3–15 detik per PDF, tergantung panjang artikel.
-                  </p>
-                  <button type="submit" className="btn-primary px-5 py-3 text-[13px]" disabled={loading || !files.length || !consent}>
+                <div className="mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div className="text-xs leading-relaxed text-muted">
+                    <p className="tabular">
+                      {files.length
+                        ? `${files.length} PDF siap diproses · menggunakan ${files.length} kuota`
+                        : "Belum ada file dipilih"}
+                    </p>
+                    <p>Estimasi 3–15 detik per PDF tergantung panjang naskah.</p>
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    disabled={loading || !files.length || !consent}
+                  >
                     {loading ? (
                       <>
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                        <span
+                          className="h-4 w-4 animate-spin rounded-full border-2 border-surface/30 border-t-surface"
+                          aria-hidden="true"
+                        />
                         Menyusun matriks…
                       </>
                     ) : (
                       <>
                         Susun Literature Matrix
-                        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                          <path d="M10.7 3.3a1 1 0 0 0-1.4 1.4L13.6 9H3a1 1 0 1 0 0 2h10.6l-4.3 4.3a1 1 0 0 0 1.4 1.4l6-6a1 1 0 0 0 0-1.4l-6-6Z" />
-                        </svg>
+                        <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
                       </>
                     )}
                   </button>
@@ -664,20 +706,33 @@ export default function Home() {
               </form>
 
               {result && (
-                <div className="mt-5 flex flex-col justify-between gap-3 rounded-2xl border border-pine-600/20 bg-pine-50 px-4 py-3 sm:flex-row sm:items-center">
+                <div className="mt-4 flex flex-col justify-between gap-4 rounded-xl border border-pine/20 bg-pine-soft/50 px-5 py-4 sm:flex-row sm:items-center">
                   <div>
-                    <p className="text-[12px] font-extrabold text-pine-900">
-                      Matriks siap · {result.processed} dari {result.requested} PDF · {result.processing_ms} ms
+                    <p className="text-sm font-medium text-ink tabular">
+                      Matriks siap · {result.processed} dari {result.requested} PDF ·{" "}
+                      {result.processing_ms} ms
                     </p>
-                    <p className="text-[10.5px] text-pine-900/50">
-                      Setiap sel dapat diverifikasi ke halaman PDF. Ekspor berisi audit trail.
+                    <p className="mt-0.5 text-xs text-secondary">
+                      Setiap sel dapat diverifikasi ke halaman PDF. Ekspor menyertakan lembar audit.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => handleExport("xlsx")} className="btn-primary px-3 py-2 text-[11px]" disabled={exporting !== null}>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("xlsx")}
+                      className="btn-nav btn-primary"
+                      disabled={exporting !== null}
+                    >
+                      <Download size={16} strokeWidth={1.5} aria-hidden="true" />
                       {exporting === "xlsx" ? "Menyiapkan…" : "Unduh .xlsx"}
                     </button>
-                    <button type="button" onClick={() => handleExport("docx")} className="btn-ghost px-3 py-2 text-[11px]" disabled={exporting !== null}>
+                    <button
+                      type="button"
+                      onClick={() => handleExport("docx")}
+                      className="btn-nav btn-secondary"
+                      disabled={exporting !== null}
+                    >
+                      <Download size={16} strokeWidth={1.5} aria-hidden="true" />
                       {exporting === "docx" ? "Menyiapkan…" : "Unduh .docx"}
                     </button>
                   </div>
@@ -688,195 +743,296 @@ export default function Home() {
         </section>
 
         {result && (
-          <div className="mx-auto w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:px-8">
-            <MatrixTable papers={result.papers} jobId={result.job_id} generatedAt={result.generated_at} />
+          <div className="mx-auto w-full max-w-[1440px] px-6 pb-20 lg:px-8">
+            <MatrixTable
+              papers={result.papers}
+              jobId={result.job_id}
+              generatedAt={result.generated_at}
+            />
           </div>
         )}
 
-        {/* Why */}
-        <section id="cara-kerja" className="scroll-mt-24 border-t border-pine-900/10 bg-white/60 py-14 sm:py-20">
+        {/* How it works — asymmetric architectural guarantee + workflow */}
+        <section id="cara-kerja" className="scroll-mt-20 border-t border-hairline bg-surface py-16 sm:py-24">
           <div className="container-page">
-            <div className="mx-auto max-w-2xl text-center">
-              <span className="eyebrow">Kenapa bukan chatbot?</span>
-              <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950 sm:text-4xl">
-                LLM menulis. SaringRiset <span className="text-pine-600">menunjuk.</span>
+            <div className="max-w-2xl">
+              <h2 className="font-display text-3xl font-normal tracking-[-0.02em] text-ink sm:text-4xl">
+                Bukan chatbot yang menulis ulang
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-pine-900/60">
-                Chatbot bisa mengarang kutipan yang terlihat meyakinkan. Di sini, model hanya memberi
-                label peran pada kalimat yang sudah ada. Anda selalu bisa membuka PDF dan menemukan
-                kalimat itu di halaman yang tertulis.
+              <p className="mt-3 text-base leading-relaxed text-secondary">
+                Model AI generatif bisa mengarang kutipan yang terdengar meyakinkan. Di SaringRiset,
+                klasifier hanya memberi label peran pada kalimat yang sudah ada di dokumen Anda.
               </p>
             </div>
-            <div className="mt-10 grid gap-4 md:grid-cols-3">
-              {[
-                {
-                  title: "Setiap sel punya alamat",
-                  body: "Kalimat verbatim + penanda [p. X] + skor keyakinan. Tanpa parafrase, tanpa sitasi karangan.",
-                  icon: (
-                    <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" />
-                  ),
-                },
-                {
-                  title: "Nol API LLM generatif",
-                  body: "SciBERT INT8 / TF-IDF-SVM / heuristik EN-ID berjalan di server sendiri. PDF tidak keluar dari infrastruktur Anda.",
-                  icon: (
-                    <path d="M12 3 4.5 6v5.2c0 4.5 3.1 8.7 7.5 9.8 4.4-1.1 7.5-5.3 7.5-9.8V6L12 3Zm3.2 6.2-4 4a1 1 0 0 1-1.4 0L8 11.4l1.4-1.4 1.1 1.1 3.3-3.3 1.4 1.4Z" />
-                  ),
-                },
-                {
-                  title: "Siap untuk tugas nyata",
-                  body: "Batch 10 PDF, ekspor .xlsx/.docx dengan audit trail, cocok untuk review jurnal, skripsi, tesis, dan PKM.",
-                  icon: (
-                    <path d="M4 4h16v16H4V4Zm3 4h10M7 11h10M7 14h6" />
-                  ),
-                },
-              ].map((item) => (
-                <article key={item.title} className="card p-5 transition hover:-translate-y-0.5 hover:shadow-lift">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-pine-50 text-pine-700">
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      {item.icon}
-                    </svg>
-                  </div>
-                  <h3 className="mt-4 text-sm font-extrabold text-pine-950">{item.title}</h3>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-pine-900/60">{item.body}</p>
-                </article>
-              ))}
-            </div>
 
-            <div className="mt-12 grid gap-4 sm:grid-cols-3">
-              {[
-                ["01", "Unggah batch", "Pilih hingga 10 PDF. Centang persetujuan UU PDP. Dua PDF pertama gratis."],
-                ["02", "Saring kalimat", "Ekstraksi teks + pemisahan kalimat + klasifikasi 5 peran retoris secara lokal."],
-                ["03", "Verifikasi & ekspor", "Buka halaman [p. X], cek kutipan, lalu unduh matriks .xlsx atau .docx."],
-              ].map(([number, title, body]) => (
-                <div key={number} className="flex gap-3">
-                  <span className="font-display text-2xl font-bold text-pine-300">{number}</span>
-                  <div>
-                    <h3 className="text-[13px] font-extrabold text-pine-950">{title}</h3>
-                    <p className="mt-1 text-[12px] leading-relaxed text-pine-900/55">{body}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="mt-12 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+              <div className="divide-y divide-hairline border-y border-hairline">
+                {[
+                  {
+                    title: "Setiap sel memiliki alamat halaman",
+                    body: "Setiap kutipan tampil verbatim bersama penanda [Hal. X] dan skor keyakinan model. Tidak ada parafrase atau sitasi rekaan.",
+                    icon: BookmarkCheck,
+                  },
+                  {
+                    title: "Nol API LLM eksternal",
+                    body: "Inferensi SciBERT INT8 ONNX, TF-IDF LinearSVM, atau heuristik EN/ID berjalan lokal di server. Dokumen Anda tidak dikirim keluar.",
+                    icon: ShieldCheck,
+                  },
+                  {
+                    title: "Siap untuk skripsi, tesis, dan PKM",
+                    body: "Proses hingga 10 PDF per batch dan ekspor ke .xlsx atau .docx lengkap dengan lembar audit SHA-256 tiap halaman.",
+                    icon: FileSpreadsheet,
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <article key={item.title} className="flex gap-4 py-6">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-canvas text-secondary">
+                        <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-medium text-ink">{item.title}</h3>
+                        <p className="mt-1.5 text-sm leading-relaxed text-secondary">{item.body}</p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl border border-hairline bg-raised/60 p-6">
+                <h3 className="text-sm font-medium text-ink">Alur kerja tiga langkah</h3>
+                <ol className="mt-5 space-y-5">
+                  {[
+                    [
+                      "1",
+                      "Unggah batch PDF",
+                      "Pilih hingga 10 PDF berteks dan centang persetujuan UU PDP. Dua PDF pertama gratis.",
+                    ],
+                    [
+                      "2",
+                      "Saring dan klasifikasi kalimat",
+                      "PyMuPDF mengekstrak teks per halaman, memisahkan kalimat, dan memberi label 5 peran retoris.",
+                    ],
+                    [
+                      "3",
+                      "Verifikasi dan ekspor",
+                      "Periksa kutipan melalui penanda [Hal. X], lalu unduh matriks sebagai .xlsx atau .docx.",
+                    ],
+                  ].map(([number, title, body]) => (
+                    <li key={number} className="flex items-start gap-4">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface font-mono text-xs font-medium text-pine tabular">
+                        {number}
+                      </span>
+                      <div>
+                        <p className="text-sm font-medium text-ink">{title}</p>
+                        <p className="mt-1 text-xs leading-relaxed text-secondary">{body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Benchmark */}
-        <section id="benchmark" className="scroll-mt-24 py-14 sm:py-20">
+        {/* Measured benchmark section */}
+        <section id="benchmark" className="scroll-mt-20 border-t border-hairline bg-canvas py-16 sm:py-24">
           <div className="container-page">
-            <div className="grid items-start gap-8 lg:grid-cols-2">
+            <div className="grid items-start gap-10 lg:grid-cols-[0.9fr_1.1fr]">
               <div>
-                <span className="eyebrow">Reproducible pipeline</span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950 sm:text-4xl">
-                  Bukan klaim. Ada benchmark.
+                <h2 className="font-display text-3xl font-normal tracking-[-0.02em] text-ink sm:text-4xl">
+                  Akurasi terukur di dua korpus ilmiah
                 </h2>
-                <p className="mt-3 text-sm leading-relaxed text-pine-900/60">
-                  Pipeline ML membandingkan tiga tier pada <strong>PubMed 20k RCT</strong> dan{" "}
-                  <strong>CSAbstruct</strong>: TF-IDF + LinearSVM, TF-IDF + RandomForest, dan SciBERT
-                  fine-tuning. Artefak terbaik diekspor ke ONNX INT8 untuk inferensi CPU yang cepat.
+                <p className="mt-3 text-sm leading-relaxed text-secondary">
+                  Pipeline ML menguji model ekstraktif pada split uji resmi{" "}
+                  <strong className="font-medium text-ink">PubMed 20k RCT</strong> dan{" "}
+                  <strong className="font-medium text-ink">CSAbstruct</strong>. Seluruh fitur posisi
+                  dan penanda retoris dibagi langsung antara skrip pelatihan dan API produksi.
                 </p>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {["TF-IDF + LinearSVM", "TF-IDF + RandomForest", "SciBERT", "ONNX INT8"].map((item) => (
-                    <span key={item} className="pill">
-                      {item}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-5 text-[11.5px] leading-relaxed text-pine-900/50">
-                  Hasil lengkap, confusion matrix, dan perintah reproduksi ada di{" "}
-                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-pine-800 ring-1 ring-pine-900/10">
+                <p className="mt-4 text-xs leading-relaxed text-muted">
+                  Metrik lengkap, confusion matrix, dan seed tersimpan di{" "}
+                  <code className="rounded-md border border-hairline bg-surface px-1.5 py-0.5 font-mono text-xs text-ink">
                     ml/artifacts/metrics.json
+                  </code>
+                  . Jalankan{" "}
+                  <code className="rounded-md border border-hairline bg-surface px-1.5 py-0.5 font-mono text-xs text-ink">
+                    make smoke-ml
                   </code>{" "}
-                  dan README. Jalankan <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-pine-800 ring-1 ring-pine-900/10">make smoke-ml</code>{" "}
                   untuk verifikasi cepat tanpa GPU.
                 </p>
+
+                {/* Runtime fallback order */}
+                <div className="mt-8 rounded-xl border border-hairline bg-surface">
+                  <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
+                    <span className="text-xs font-medium text-ink">
+                      Urutan fallback inferensi server
+                    </span>
+                    <span className="font-mono text-xs text-muted">auto</span>
+                  </div>
+                  <div className="divide-y divide-hairline">
+                    {[
+                      ["1", "SciBERT INT8 ONNX", "Dipakai bila bundel ONNX tersedia"],
+                      ["2", "TF-IDF + LinearSVM", "Model CPU cepat (~5 MB) terpaket"],
+                      ["3", "Heuristik EN/ID", "Penanda frasa dan posisi kalimat"],
+                    ].map(([order, name, note]) => (
+                      <div key={order} className="flex items-center gap-3 px-4 py-3">
+                        <span className="font-mono text-xs text-muted tabular">{order}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-ink">{name}</p>
+                          <p className="text-xs text-secondary">{note}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div className="card overflow-hidden">
-                <div className="flex items-center justify-between border-b border-pine-900/10 bg-pine-950 px-4 py-3">
-                  <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/70">
-                    Tier inferensi
-                  </span>
-                  <span className="rounded-full bg-pine-700 px-2 py-0.5 text-[9px] font-bold text-white">
-                    auto-fallback
+
+              {/* Measured horizontal benchmark comparison chart */}
+              <div className="surface-card p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
+                  <div>
+                    <h3 className="text-base font-medium text-ink">
+                      Perbandingan akurasi uji resmi
+                    </h3>
+                    <p className="mt-0.5 text-xs text-secondary">
+                      Nilai akurasi (%) dan weighted-F1 (%) pada dataset standar
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs text-secondary">
+                    <span className="h-2 w-2 rounded-sm bg-pine" aria-hidden="true" />
+                    Model tertinggi
                   </span>
                 </div>
-                <div className="divide-y divide-pine-900/10">
-                  {[
-                    ["01", "SciBERT INT8 ONNX", "Tier terbaik bila artefak tersedia", "≥85% target macro-F1"],
-                    ["02", "TF-IDF + LinearSVM", "Cepat, ringan, tanpa GPU", "baseline terukur"],
-                    ["03", "Heuristik EN/ID", "Selalu tersedia; cue + posisi kalimat", "zero-dependency fallback"],
-                  ].map(([number, title, body, badge]) => (
-                    <div key={number} className="flex items-center gap-3 px-4 py-3.5">
-                      <span className="font-mono text-[10px] font-bold text-pine-400">{number}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[12px] font-extrabold text-pine-950">{title}</p>
-                        <p className="text-[10.5px] text-pine-900/50">{body}</p>
+
+                <div className="mt-6 space-y-8">
+                  {MEASURED_BENCHMARKS.map((group) => (
+                    <div key={group.dataset}>
+                      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                        <h4 className="text-sm font-medium text-ink">{group.dataset}</h4>
+                        <span className="font-mono text-xs text-muted">{group.splitNote}</span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-pine-50 px-2 py-1 text-[9px] font-bold text-pine-700">
-                        {badge}
-                      </span>
+                      <div className="space-y-4">
+                        {group.rows.map((row) => (
+                          <div key={row.model}>
+                            <div className="flex items-baseline justify-between gap-3 text-xs">
+                              <span className={row.best ? "font-medium text-ink" : "text-secondary"}>
+                                {row.model}
+                              </span>
+                              <span className="shrink-0 font-mono text-ink tabular">
+                                {row.accuracy.toFixed(1)}%{" "}
+                                <span className="text-muted">
+                                  (F1 {row.weightedF1.toFixed(1)}%)
+                                </span>
+                              </span>
+                            </div>
+                            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-sm bg-raised">
+                              <div
+                                className={`h-full rounded-sm ${
+                                  row.best ? "bg-pine" : "bg-ink/25"
+                                }`}
+                                style={{ width: `${row.accuracy}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
-                <div className="bg-pine-50/70 px-4 py-3 text-[10.5px] leading-relaxed text-pine-900/55">
-                  Confidence adalah probabilitas model, bukan jaminan kebenaran. Selalu verifikasi
-                  kutipan di PDF asli — itulah inti zero-hallucination.
-                </div>
+
+                <p className="mt-6 border-t border-hairline pt-4 text-xs leading-relaxed text-muted">
+                  Skor keyakinan pada aplikasi adalah probabilitas model terhadap peran retoris,
+                  bukan jaminan kebenaran ilmiah. Selalu periksa halaman sumber di PDF asli.
+                </p>
               </div>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-pine-900/10 bg-pine-950 text-white">
-        <div className="container-page py-10">
-          <div className="flex flex-col justify-between gap-8 md:flex-row">
+      {/* Quiet archival light footer */}
+      <footer className="border-t border-hairline bg-raised/60">
+        <div className="container-page py-12">
+          <div className="flex flex-col justify-between gap-10 md:flex-row">
             <div className="max-w-sm">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                    <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" strokeLinejoin="round" strokeLinecap="round" />
-                  </svg>
-                </span>
-                <span className="font-display text-lg font-bold">SaringRiset AI</span>
-              </div>
-              <p className="mt-3 text-[12px] leading-relaxed text-white/55">
+              <BrandMark />
+              <p className="mt-3 text-sm leading-relaxed text-secondary">
                 Matriks literatur ekstraktif untuk mahasiswa dan peneliti Indonesia. Setiap kalimat
                 dapat dilacak ke halaman PDF aslinya.
               </p>
-              <p className="mt-4 text-[10px] uppercase tracking-[0.14em] text-white/35">
+              <p className="mt-4 font-mono text-xs text-muted">
                 Diproses sesuai UU PDP No. 27/2022
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
               <div>
-                <h3 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">Produk</h3>
-                <ul className="mt-3 space-y-2 text-[12px] text-white/65">
-                  <li><a href="#upload" className="hover:text-white">Unggah PDF</a></li>
-                  <li><a href="#cara-kerja" className="hover:text-white">Cara kerja</a></li>
-                  <li><a href="#benchmark" className="hover:text-white">Benchmark</a></li>
-                  <li><button type="button" onClick={() => setPaywallOpen(true)} className="hover:text-white">Paket {config.pack_credits} PDF</button></li>
+                <h3 className="text-xs font-medium text-ink">Produk</h3>
+                <ul className="mt-3 space-y-2 text-sm text-secondary">
+                  <li>
+                    <a href="#upload" className="hover:text-ink">
+                      Unggah PDF
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#cara-kerja" className="hover:text-ink">
+                      Cara kerja
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#benchmark" className="hover:text-ink">
+                      Benchmark
+                    </a>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setPaywallOpen(true)}
+                      className="hover:text-ink"
+                    >
+                      Paket {config.pack_credits} PDF
+                    </button>
+                  </li>
                 </ul>
               </div>
               <div>
-                <h3 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">Legal</h3>
-                <ul className="mt-3 space-y-2 text-[12px] text-white/65">
-                  <li><button type="button" onClick={() => setPrivacyOpen(true)} className="hover:text-white">Privasi & UU PDP</button></li>
-                  <li><button type="button" onClick={() => setPrivacyOpen(true)} className="hover:text-white">Hapus data saya</button></li>
-                  <li><Link to="/admin" className="hover:text-white">Admin</Link></li>
+                <h3 className="text-xs font-medium text-ink">Privasi & akses</h3>
+                <ul className="mt-3 space-y-2 text-sm text-secondary">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setPrivacyOpen(true)}
+                      className="hover:text-ink"
+                    >
+                      Privasi & UU PDP
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setPrivacyOpen(true)}
+                      className="hover:text-ink"
+                    >
+                      Hapus data saya
+                    </button>
+                  </li>
+                  <li>
+                    <Link to="/admin" className="hover:text-ink">
+                      Konsol admin
+                    </Link>
+                  </li>
                 </ul>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <h3 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">Kontak</h3>
-                <p className="mt-3 text-[12px] leading-relaxed text-white/60">
-                  WhatsApp admin untuk pembayaran dan kode akses. Nomor tercantum di modal paket.
+                <h3 className="text-xs font-medium text-ink">Kontak</h3>
+                <p className="mt-3 text-sm leading-relaxed text-secondary">
+                  WhatsApp admin untuk verifikasi QRIS dan kode akses tersedia di modal paket.
                 </p>
               </div>
             </div>
           </div>
-          <div className="mt-10 flex flex-col justify-between gap-2 border-t border-white/10 pt-5 text-[10px] text-white/35 sm:flex-row">
+          <div className="mt-10 flex flex-col justify-between gap-2 border-t border-hairline pt-6 text-xs text-muted sm:flex-row">
             <p>© {new Date().getFullYear()} SaringRiset AI. Hasil ekstraktif, bukan nasihat akademik.</p>
-            <p>Zero-hallucination by design · tidak ada API LLM eksternal.</p>
+            <p>Zero-hallucination by design · tanpa API LLM eksternal</p>
           </div>
         </div>
       </footer>
@@ -893,19 +1049,11 @@ export default function Home() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-pine-950 px-4 py-2 text-[12px] font-bold text-white shadow-lift"
+          className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-lg border border-hairline bg-ink px-4 py-2 text-xs font-medium text-surface shadow-modal"
         >
           {toast}
         </div>
       )}
     </div>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 text-pine-600" fill="currentColor" aria-hidden="true">
-      <path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4l3.3 3.29 7.3-7.3a1 1 0 0 1 1.4 0Z" />
-    </svg>
   );
 }

@@ -2,6 +2,25 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
+  Activity,
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LayoutGrid,
+  ListChecks,
+  LogOut,
+  Menu,
+  Receipt,
+  RefreshCw,
+  X,
+} from "lucide-react";
+import BrandMark from "../components/BrandMark";
+import {
   ADMIN_TOKEN_KEY,
   ApiError,
   adminCodes,
@@ -19,18 +38,18 @@ function StatCard({
   label,
   value,
   hint,
-  accent = false,
 }: {
   label: string;
   value: string;
   hint: string;
-  accent?: boolean;
 }) {
   return (
-    <div className={`card p-4 ${accent ? "border-amber-500/30 bg-amber-50/60" : ""}`}>
-      <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-pine-900/45">{label}</p>
-      <p className="mt-1.5 font-display text-2xl font-bold tracking-tight text-pine-950">{value}</p>
-      <p className="mt-1 text-[10.5px] leading-relaxed text-pine-900/45">{hint}</p>
+    <div className="surface-card p-5">
+      <p className="text-xs text-secondary">{label}</p>
+      <p className="mt-2 font-display text-[28px] font-normal leading-none text-ink tabular">
+        {value}
+      </p>
+      <p className="mt-2 text-xs text-muted tabular">{hint}</p>
     </div>
   );
 }
@@ -60,32 +79,31 @@ function LoginScreen({
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-6 py-12">
       <div className="w-full max-w-md">
-        <Link to="/" className="mb-8 flex items-center justify-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pine-900 text-white">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" strokeLinejoin="round" strokeLinecap="round" />
-            </svg>
-          </span>
-          <span className="font-display text-xl font-bold text-pine-950">SaringRiset AI</span>
-        </Link>
-        <div className="card p-6 sm:p-8">
-          <span className="eyebrow">Area admin</span>
-          <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-pine-950">Masuk ke dashboard</h1>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-pine-900/55">
-            Kelola kode akses, pantau pendapatan QRIS, dan lihat statistik penggunaan anonim.
+        <div className="mb-8 flex justify-center">
+          <Link to="/">
+            <BrandMark />
+          </Link>
+        </div>
+        <div className="surface-card p-6 sm:p-8">
+          <p className="font-mono text-xs text-muted">Area admin</p>
+          <h1 className="mt-1 font-display text-3xl font-normal tracking-tight text-ink">
+            Masuk konsol admin
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-secondary">
+            Kelola kode akses, pantau bukti pendapatan QRIS, dan lihat statistik penggunaan anonim.
           </p>
           <form onSubmit={submit} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="admin-password" className="label">
+              <label htmlFor="admin-password" className="field-label">
                 Kata sandi admin
               </label>
               <div className="relative">
                 <input
                   id="admin-password"
                   type={show ? "text" : "password"}
-                  className="input pr-16"
+                  className="input-field pr-11"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="current-password"
@@ -95,30 +113,41 @@ function LoginScreen({
                 <button
                   type="button"
                   onClick={() => setShow((value) => !value)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[10px] font-bold text-pine-900/50 hover:bg-pine-900/5"
+                  className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors duration-150 ease-archival hover:bg-raised hover:text-ink"
                   aria-label={show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                 >
-                  {show ? "Sembunyi" : "Lihat"}
+                  {show ? (
+                    <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" />
+                  ) : (
+                    <Eye size={16} strokeWidth={1.5} aria-hidden="true" />
+                  )}
                 </button>
               </div>
             </div>
             {error && (
-              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-[12px] font-medium text-red-800">
+              <p
+                role="alert"
+                className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+              >
                 {error}
               </p>
             )}
-            <button type="submit" className="btn-primary w-full py-3" disabled={loading || !password}>
+            <button type="submit" className="btn-primary w-full" disabled={loading || !password}>
               {loading ? "Memeriksa…" : "Masuk"}
             </button>
           </form>
-          <p className="mt-5 text-center text-[10.5px] leading-relaxed text-pine-900/40">
-            Kata sandi diatur melalui variabel lingkungan <code className="font-mono">ADMIN_PASSWORD</code>.
-            Jangan gunakan nilai bawaan di produksi.
+          <p className="mt-5 text-center text-xs leading-relaxed text-muted">
+            Kata sandi diatur melalui variabel lingkungan{" "}
+            <code className="font-mono text-secondary">ADMIN_PASSWORD</code>.
           </p>
         </div>
-        <p className="mt-6 text-center text-[11px] text-pine-900/40">
-          <Link to="/" className="font-bold underline underline-offset-2 hover:text-pine-800">
-            ← Kembali ke aplikasi
+        <p className="mt-6 text-center text-xs text-secondary">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 font-medium hover:text-ink"
+          >
+            <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />
+            Kembali ke aplikasi
           </Link>
         </p>
       </div>
@@ -146,6 +175,7 @@ export default function Admin() {
   const [copyState, setCopyState] = useState("");
   const [generating, setGenerating] = useState(false);
   const [downloadingLogs, setDownloadingLogs] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     document.title = "Admin — SaringRiset AI";
@@ -155,7 +185,7 @@ export default function Admin() {
     document.head.appendChild(robots);
     return () => {
       document.head.removeChild(robots);
-      document.title = "SaringRiset AI — Literature Matrix tanpa halusinasi";
+      document.title = "SaringRiset AI — Matriks Literatur Ekstraktif";
     };
   }, []);
 
@@ -242,370 +272,606 @@ export default function Admin() {
     }
   }
 
+  const dailySeries = useMemo(() => stats?.usage.daily ?? [], [stats]);
   const maxDaily = useMemo(
-    () => Math.max(1, ...(stats?.usage.daily.map((day) => day.papers) ?? [1])),
-    [stats],
+    () => Math.max(1, ...dailySeries.map((day) => day.papers)),
+    [dailySeries],
   );
+  const peakDay = useMemo(() => {
+    if (!dailySeries.length) return "";
+    return dailySeries.reduce((best, item) => (item.papers >= best.papers ? item : best)).day;
+  }, [dailySeries]);
 
   if (!token) {
     return <LoginScreen onLogin={onLogin} />;
   }
 
-  return (
-    <div className="min-h-screen pb-16">
-      <header className="border-b border-pine-900/10 bg-pine-950 text-white">
-        <div className="container-page flex h-16 items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" strokeLinejoin="round" strokeLinecap="round" />
-              </svg>
-            </span>
-            <div>
-              <p className="font-display text-lg font-bold leading-none">SaringRiset AI</p>
-              <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white/40">
-                Admin console
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link to="/" className="btn-ghost border-white/15 bg-white/5 px-3 py-2 text-[11px] text-white hover:bg-white/10 hover:text-white">
-              Lihat aplikasi
-            </Link>
-            <button type="button" onClick={logout} className="rounded-xl border border-white/15 px-3 py-2 text-[11px] font-bold text-white/70 transition hover:bg-white/10 hover:text-white">
-              Keluar
-            </button>
-          </div>
+  const navItems = [
+    { href: "#ringkasan", label: "Ringkasan", icon: LayoutGrid, count: null },
+    { href: "#buat-kode", label: "Buat kode", icon: KeyRound, count: null },
+    {
+      href: "#pendapatan",
+      label: "Bukti pendapatan",
+      icon: Receipt,
+      count: stats ? stats.revenue_proof.length : null,
+    },
+    {
+      href: "#riwayat-kode",
+      label: "Riwayat kode",
+      icon: ListChecks,
+      count: codes.length ? codes.length : null,
+    },
+    {
+      href: "#aktivitas",
+      label: "Aktivitas anonim",
+      icon: Activity,
+      count: stats ? stats.usage.jobs : null,
+    },
+  ];
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between p-4">
+      <div>
+        <div className="px-2 pb-4">
+          <BrandMark />
+          <p className="mt-2 font-mono text-xs text-muted">Konsol admin</p>
         </div>
+
+        <p className="mt-4 px-2 pb-2 text-xs text-muted">Menu</p>
+        <nav className="space-y-1" aria-label="Navigasi admin">
+          {navItems.map((item, idx) => {
+            const Icon = item.icon;
+            const active = idx === 0;
+            return (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setSidebarOpen(false)}
+                className={`flex h-9 items-center justify-between gap-2 rounded-lg px-2 text-sm transition-colors duration-150 ease-archival ${
+                  active
+                    ? "border border-hairline bg-surface font-medium text-ink shadow-card"
+                    : "text-secondary hover:bg-surface/60 hover:text-ink"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <span className="flex w-5 shrink-0 items-center justify-center text-muted">
+                    <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.count !== null && (
+                  <span className="font-mono text-xs text-muted tabular">{item.count}</span>
+                )}
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="space-y-1 border-t border-hairline pt-4">
+        <Link
+          to="/"
+          className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-sm text-secondary transition-colors duration-150 ease-archival hover:bg-surface/60 hover:text-ink"
+        >
+          <span className="flex w-5 shrink-0 items-center justify-center text-muted">
+            <ExternalLink size={16} strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <span>Lihat aplikasi</span>
+        </Link>
+        <button
+          type="button"
+          onClick={logout}
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-secondary transition-colors duration-150 ease-archival hover:bg-surface/60 hover:text-ink"
+        >
+          <span className="flex w-5 shrink-0 items-center justify-center text-muted">
+            <LogOut size={16} strokeWidth={1.5} aria-hidden="true" />
+          </span>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-canvas text-ink lg:flex">
+      {/* Desktop sidebar */}
+      <aside className="hidden w-64 shrink-0 border-r border-hairline bg-raised lg:sticky lg:top-0 lg:block lg:h-screen">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile top bar + drawer */}
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-hairline bg-raised px-4 lg:hidden">
+        <BrandMark />
+        <button
+          type="button"
+          onClick={() => setSidebarOpen((open) => !open)}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-hairline bg-surface text-ink"
+          aria-label={sidebarOpen ? "Tutup menu admin" : "Buka menu admin"}
+        >
+          {sidebarOpen ? (
+            <X size={18} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <Menu size={18} strokeWidth={1.5} aria-hidden="true" />
+          )}
+        </button>
       </header>
 
-      <main className="container-page pt-8">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <span className="eyebrow">Dashboard</span>
-            <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950">
-              Kode akses & bukti pendapatan
-            </h1>
-            <p className="mt-1.5 text-[12px] text-pine-900/50">
-              Statistik anonim. Tidak ada nama file, teks PDF, atau identitas mahasiswa di halaman ini.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                if (!token) return;
-                setDownloadingLogs(true);
-                try {
-                  await downloadAdminLogs(token);
-                } catch (caught) {
-                  setError(caught instanceof ApiError ? caught.message : "Gagal mengunduh log CSV.");
-                } finally {
-                  setDownloadingLogs(false);
-                }
-              }}
-              className="btn-ghost px-3 py-2 text-[11px]"
-              disabled={downloadingLogs}
-            >
-              {downloadingLogs ? "Menyiapkan…" : "Unduh CSV log anonim"}
-            </button>
-            <button type="button" onClick={() => token && void load(token)} className="btn-ghost px-3 py-2 text-[11px]" disabled={loading}>
-              {loading ? "Memuat…" : "Muat ulang data"}
-            </button>
-          </div>
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <button
+            type="button"
+            className="fixed inset-0 bg-ink/40"
+            aria-label="Tutup navigasi"
+            onClick={() => setSidebarOpen(false)}
+          />
+          <aside className="relative z-10 h-full w-64 border-r border-hairline bg-raised">
+            {sidebarContent}
+          </aside>
         </div>
+      )}
 
-        {warning && (
-          <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[11.5px] font-medium text-amber-900">
-            {warning}
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[11.5px] font-medium text-red-800">
-            {error}
-          </div>
-        )}
-
-        <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard
-            label="Pendapatan terverifikasi"
-            value={stats ? formatIDR(stats.codes.revenue_idr) : "—"}
-            hint={stats ? `${stats.codes.redeemed} kode terpakai · ${stats.codes.credits_redeemed} kredit` : "Memuat data"}
-            accent
-          />
-          <StatCard
-            label="Kode akses"
-            value={stats ? `${stats.codes.redeemed}/${stats.codes.generated}` : "—"}
-            hint="terpakai / dibuat"
-          />
-          <StatCard
-            label="PDF diproses"
-            value={stats ? String(stats.usage.papers_processed) : "—"}
-            hint={stats ? `${stats.usage.jobs} job analisis` : "Memuat data"}
-          />
-          <StatCard
-            label="Sesi unik (anonim)"
-            value={stats ? String(stats.usage.unique_sessions) : "—"}
-            hint="hash sesi, bukan identitas"
-          />
-        </section>
-
-        <div className="mt-6 grid gap-5 lg:grid-cols-[0.92fr_1.08fr]">
-          <section className="card p-5">
-            <h2 className="font-display text-xl font-bold text-pine-950">Buat kode akses</h2>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-pine-900/50">
-              Kode disimpan sebagai hash. Kode lengkap hanya ditampilkan sekali di panel bawah.
-            </p>
-            <form onSubmit={generate} className="mt-4 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="pack-count" className="label">
-                    Jumlah kode
-                  </label>
-                  <input
-                    id="pack-count"
-                    type="number"
-                    min={1}
-                    max={100}
-                    className="input"
-                    value={count}
-                    onChange={(event) => setCount(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="pack-credits" className="label">
-                    Kredit per kode
-                  </label>
-                  <input
-                    id="pack-credits"
-                    type="number"
-                    min={1}
-                    max={1000}
-                    className="input"
-                    value={credits}
-                    onChange={(event) => setCredits(Math.max(1, Math.min(1000, Number(event.target.value) || 1)))}
-                  />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="pack-note" className="label">
-                  Catatan (opsional)
-                </label>
-                <input
-                  id="pack-note"
-                  className="input"
-                  placeholder="mis. batch WhatsApp 14 Des"
-                  value={note}
-                  maxLength={200}
-                  onChange={(event) => setNote(event.target.value)}
-                />
-              </div>
-              <button type="submit" className="btn-primary w-full py-3" disabled={generating}>
-                {generating ? "Membuat kode…" : `Buat ${count} kode × ${credits} kredit`}
+      {/* Main workspace */}
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto max-w-[1440px] p-6 lg:p-8">
+          <div
+            id="ringkasan"
+            className="scroll-mt-16 flex flex-col justify-between gap-4 border-b border-hairline pb-6 sm:flex-row sm:items-end"
+          >
+            <div>
+              <h1 className="font-display text-3xl font-normal tracking-[-0.02em] text-ink">
+                Ringkasan operasional
+              </h1>
+              <p className="mt-1 text-sm text-secondary">
+                Statistik pseudonim dan pengelolaan kode akses. Tidak ada nama file atau teks PDF di
+                konsol ini.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!token) return;
+                  setDownloadingLogs(true);
+                  try {
+                    await downloadAdminLogs(token);
+                  } catch (caught) {
+                    setError(
+                      caught instanceof ApiError ? caught.message : "Gagal mengunduh log CSV.",
+                    );
+                  } finally {
+                    setDownloadingLogs(false);
+                  }
+                }}
+                className="btn-nav btn-secondary"
+                disabled={downloadingLogs}
+              >
+                <Download size={16} strokeWidth={1.5} aria-hidden="true" />
+                {downloadingLogs ? "Menyiapkan…" : "Unduh CSV log"}
               </button>
-            </form>
+              <button
+                type="button"
+                onClick={() => token && void load(token)}
+                className="btn-nav btn-secondary"
+                disabled={loading}
+              >
+                <RefreshCw
+                  size={16}
+                  strokeWidth={1.5}
+                  className={loading ? "animate-spin" : ""}
+                  aria-hidden="true"
+                />
+                {loading ? "Memuat…" : "Muat ulang"}
+              </button>
+            </div>
+          </div>
 
-            {generatedCodes.length > 0 && (
-              <div className="mt-5 rounded-2xl border border-pine-600/20 bg-pine-50 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[12px] font-extrabold text-pine-950">
-                    Kode baru ({generatedCodes.length})
-                  </h3>
-                  <button
-                    type="button"
-                    className="rounded-lg bg-white px-2.5 py-1 text-[10px] font-bold text-pine-800 ring-1 ring-pine-900/10 hover:bg-pine-100"
-                    onClick={() =>
-                      copy(
-                        generatedCodes.map((item) => `${item.code} (${item.credits} kredit)`).join("\n"),
-                        "all",
-                      )
-                    }
-                  >
-                    {copyState === "all" ? "Tersalin!" : "Salin semua"}
-                  </button>
-                </div>
-                <ul className="mt-3 space-y-2">
-                  {generatedCodes.map((item) => (
-                    <li key={item.code} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-pine-900/10">
-                      <code className="font-mono text-[13px] font-bold tracking-wider text-pine-950">{item.code}</code>
-                      <button
-                        type="button"
-                        onClick={() => copy(item.code, item.code)}
-                        className="text-[10px] font-bold text-pine-700 hover:text-pine-900"
-                      >
-                        {copyState === item.code ? "Tersalin" : "Salin"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-3 text-[10px] leading-relaxed text-pine-900/50">
-                  Bagikan melalui WhatsApp setelah pembayaran QRIS terverifikasi. Simpan daftar ini
-                  sebelum meninggalkan halaman.
-                </p>
-              </div>
-            )}
+          {warning && (
+            <div className="mt-4 rounded-lg border border-caution/20 bg-caution-soft px-4 py-3 text-xs font-medium text-caution">
+              {warning}
+            </div>
+          )}
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-xs font-medium text-danger"
+            >
+              {error}
+            </div>
+          )}
+
+          {/* 4 compact stat cards */}
+          <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Pendapatan terverifikasi"
+              value={stats ? formatIDR(stats.codes.revenue_idr) : "—"}
+              hint={
+                stats
+                  ? `${stats.codes.redeemed} kode terpakai · ${stats.codes.credits_redeemed} kredit`
+                  : "Memuat data"
+              }
+            />
+            <StatCard
+              label="Kode terpakai"
+              value={stats ? `${stats.codes.redeemed}/${stats.codes.generated}` : "—"}
+              hint="Terpakai dari total dibuat"
+            />
+            <StatCard
+              label="PDF diproses"
+              value={stats ? String(stats.usage.papers_processed) : "—"}
+              hint={stats ? `${stats.usage.jobs} job analisis` : "Memuat data"}
+            />
+            <StatCard
+              label="Sesi unik (anonim)"
+              value={stats ? String(stats.usage.unique_sessions) : "—"}
+              hint="Hash sesi, bukan identitas"
+            />
           </section>
 
-          <section className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-pine-900/10 px-5 py-4">
-              <div>
-                <h2 className="font-display text-xl font-bold text-pine-950">Bukti pendapatan</h2>
-                <p className="text-[10.5px] text-pine-900/45">Kode yang sudah ditukar pengguna</p>
+          {/* Primary asymmetric data row: wide chart + narrower code generator */}
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1.65fr_1fr]">
+            <section className="surface-card p-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline pb-4">
+                <div>
+                  <h2 className="text-base font-medium text-ink">Penggunaan harian</h2>
+                  <p className="mt-0.5 text-xs text-secondary">
+                    Jumlah PDF diproses per hari
+                  </p>
+                </div>
+                {dailySeries.length > 0 && (
+                  <span className="font-mono text-xs text-muted tabular">
+                    Puncak: {maxDaily} PDF
+                  </span>
+                )}
               </div>
-              <span className="rounded-full bg-pine-50 px-2.5 py-1 text-[10px] font-bold text-pine-700">
-                {stats?.revenue_proof.length ?? 0} baris
-              </span>
-            </div>
-            <div className="max-h-[420px] overflow-auto scrollbar-thin">
-              {stats?.revenue_proof.length ? (
-                <table className="w-full text-left text-[11px]">
-                  <thead className="sticky top-0 bg-paper text-[9px] uppercase tracking-wider text-pine-900/45">
-                    <tr>
-                      <th className="px-4 py-2 font-extrabold">Kode</th>
-                      <th className="px-3 py-2 font-extrabold">Kredit</th>
-                      <th className="px-3 py-2 font-extrabold">Nominal</th>
-                      <th className="px-3 py-2 font-extrabold">Ditukar</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-pine-900/5">
-                    {stats.revenue_proof.map((row) => (
-                      <tr key={`${row.code_preview}-${row.redeemed_at}`} className="hover:bg-pine-50/50">
-                        <td className="px-4 py-2.5 font-mono font-bold text-pine-900">
-                          {row.code_preview}
-                          {row.note ? <span className="ml-1 font-sans text-[9px] font-normal text-pine-900/40">· {row.note}</span> : null}
-                        </td>
-                        <td className="px-3 py-2.5">{row.credits}</td>
-                        <td className="px-3 py-2.5 font-semibold">{formatIDR(row.price_idr)}</td>
-                        <td className="px-3 py-2.5 text-pine-900/50">{formatDate(row.redeemed_at)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+
+              {dailySeries.length ? (
+                <div className="relative mt-6 h-72">
+                  {/* Horizontal gridlines */}
+                  <div
+                    className="pointer-events-none absolute inset-x-0 bottom-8 top-2 flex flex-col justify-between"
+                    aria-hidden="true"
+                  >
+                    {(maxDaily >= 2 ? [maxDaily, Math.round(maxDaily / 2), 0] : [maxDaily, 0]).map(
+                      (tick, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <span className="w-7 text-right font-mono text-xs text-muted tabular">
+                            {tick}
+                          </span>
+                          <span className="h-px flex-1 bg-hairline" />
+                        </div>
+                      ),
+                    )}
+                  </div>
+
+                  {/* Bars */}
+                  <div className="relative flex h-full items-end gap-2 pl-9 pt-2">
+                    {dailySeries.map((day) => {
+                      const heightPct = Math.max(6, Math.round((day.papers / maxDaily) * 100));
+                      const isPeak = day.day === peakDay && day.papers > 0;
+                      return (
+                        <div
+                          key={day.day}
+                          className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                        >
+                          <div className="flex w-full flex-1 items-end justify-center pb-2">
+                            <div
+                              title={`${day.day}: ${day.papers} PDF (${day.jobs} job)`}
+                              className={`w-full max-w-[36px] rounded-t-sm transition-colors duration-150 ease-archival ${
+                                isPeak ? "bg-pine" : "bg-ink/20 hover:bg-ink/35"
+                              }`}
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+                          <span className="h-6 truncate font-mono text-xs text-muted tabular">
+                            {day.day.slice(5)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               ) : (
-                <div className="px-5 py-10 text-center text-[12px] text-pine-900/45">
-                  Belum ada kode yang ditukar. Pendapatan akan muncul di sini setelah pengguna
-                  memasukkan kode akses.
+                <div className="flex h-72 items-center justify-center rounded-lg border border-dashed border-hairline bg-canvas text-xs text-muted">
+                  Belum ada data pemrosesan harian.
                 </div>
               )}
-            </div>
-            <div className="border-t border-pine-900/10 bg-pine-50/60 px-5 py-2.5 text-[10px] text-pine-900/45">
-              Nominal adalah harga paket yang tercatat saat kode dibuat. Verifikasi pembayaran QRIS
-              dilakukan manual via WhatsApp; aplikasi ini bukan payment gateway.
-            </div>
-          </section>
-        </div>
+            </section>
 
-        <section className="mt-6 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-pine-900/10 px-5 py-4">
-              <div>
-                <h2 className="font-display text-xl font-bold text-pine-950">Riwayat kode akses</h2>
-                <p className="text-[10.5px] text-pine-900/45">100 kode terbaru · kode disamarkan</p>
-              </div>
-            </div>
-            <div className="max-h-[420px] overflow-auto scrollbar-thin">
-              <table className="w-full text-left text-[11px]">
-                <thead className="sticky top-0 bg-paper text-[9px] uppercase tracking-wider text-pine-900/45">
-                  <tr>
-                    <th className="px-4 py-2 font-extrabold">Kode</th>
-                    <th className="px-3 py-2 font-extrabold">Kredit</th>
-                    <th className="px-3 py-2 font-extrabold">Status</th>
-                    <th className="px-3 py-2 font-extrabold">Dibuat</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-pine-900/5">
-                  {codes.map((row) => (
-                    <tr key={row.id} className="hover:bg-pine-50/50">
-                      <td className="px-4 py-2.5 font-mono font-bold text-pine-900">
-                        {row.code_preview ?? row.preview ?? "SR-••••-••••"}
-                      </td>
-                      <td className="px-3 py-2.5">{row.credits}</td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                            row.status === "redeemed"
-                              ? "bg-pine-100 text-pine-800"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
+            <section id="buat-kode" className="scroll-mt-16 surface-card p-6">
+              <h2 className="text-base font-medium text-ink">Buat kode akses</h2>
+              <p className="mt-1 text-xs leading-relaxed text-secondary">
+                Kode disimpan sebagai hash. Kode lengkap hanya ditampilkan sekali di bawah setelah
+                dibuat.
+              </p>
+              <form onSubmit={generate} className="mt-5 space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="pack-count" className="field-label">
+                      Jumlah kode
+                    </label>
+                    <input
+                      id="pack-count"
+                      type="number"
+                      min={1}
+                      max={100}
+                      className="input-field font-mono tabular"
+                      value={count}
+                      onChange={(event) =>
+                        setCount(Math.max(1, Math.min(100, Number(event.target.value) || 1)))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="pack-credits" className="field-label">
+                      Kredit per kode
+                    </label>
+                    <input
+                      id="pack-credits"
+                      type="number"
+                      min={1}
+                      max={1000}
+                      className="input-field font-mono tabular"
+                      value={credits}
+                      onChange={(event) =>
+                        setCredits(Math.max(1, Math.min(1000, Number(event.target.value) || 1)))
+                      }
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="pack-note" className="field-label">
+                    Catatan (opsional)
+                  </label>
+                  <input
+                    id="pack-note"
+                    className="input-field"
+                    placeholder="Batch WhatsApp 15 Des"
+                    value={note}
+                    maxLength={200}
+                    onChange={(event) => setNote(event.target.value)}
+                  />
+                </div>
+                <button type="submit" className="btn-primary w-full" disabled={generating}>
+                  {generating ? "Membuat kode…" : `Buat ${count} kode × ${credits} kredit`}
+                </button>
+              </form>
+
+              {generatedCodes.length > 0 && (
+                <div className="mt-5 rounded-xl border border-pine/20 bg-pine-soft/50 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-medium text-ink tabular">
+                      Kode baru ({generatedCodes.length})
+                    </h3>
+                    <button
+                      type="button"
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-surface px-2.5 text-xs font-medium text-ink hover:bg-raised"
+                      onClick={() =>
+                        copy(
+                          generatedCodes
+                            .map((item) => `${item.code} (${item.credits} kredit)`)
+                            .join("\n"),
+                          "all",
+                        )
+                      }
+                    >
+                      {copyState === "all" ? "Tersalin" : "Salin semua"}
+                    </button>
+                  </div>
+                  <ul className="mt-3 space-y-2">
+                    {generatedCodes.map((item) => (
+                      <li
+                        key={item.code}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-surface px-3 py-2"
+                      >
+                        <code className="font-mono text-sm font-medium tracking-wider text-ink">
+                          {item.code}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => copy(item.code, item.code)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-pine hover:text-pine-hover"
                         >
-                          {row.status === "redeemed" ? "terpakai" : "tersedia"}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-pine-900/50">{formatDate(row.created_at)}</td>
-                    </tr>
-                  ))}
-                  {!codes.length && (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-10 text-center text-[12px] text-pine-900/45">
-                        Belum ada kode. Buat paket pertama di panel kiri.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                          {copyState === item.code ? (
+                            <>
+                              <Check size={14} strokeWidth={1.5} aria-hidden="true" />
+                              Tersalin
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={14} strokeWidth={1.5} aria-hidden="true" />
+                              Salin
+                            </>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-3 text-xs leading-relaxed text-secondary">
+                    Kirim via WhatsApp setelah pembayaran QRIS terverifikasi. Simpan daftar ini
+                    sebelum meninggalkan halaman.
+                  </p>
+                </div>
+              )}
+            </section>
           </div>
 
-          <div className="space-y-5">
-            <div className="card p-5">
-              <h2 className="font-display text-lg font-bold text-pine-950">Penggunaan harian</h2>
-              <p className="mt-0.5 text-[10.5px] text-pine-900/45">Jumlah PDF diproses per hari</p>
-              <div className="mt-4 space-y-2">
-                {stats?.usage.daily.length ? (
-                  stats.usage.daily.map((day) => (
-                    <div key={day.day} className="flex items-center gap-2 text-[10px]">
-                      <span className="w-16 shrink-0 font-mono text-pine-900/45">{day.day.slice(5)}</span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-pine-900/5">
-                        <div
-                          className="h-full rounded-full bg-pine-600"
-                          style={{ width: `${Math.max(4, (day.papers / maxDaily) * 100)}%` }}
-                        />
-                      </div>
-                      <span className="w-5 text-right font-bold text-pine-900/60">{day.papers}</span>
+          {/* Ledger tables */}
+          <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+            <section id="pendapatan" className="scroll-mt-16 surface-card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+                <div>
+                  <h2 className="text-base font-medium text-ink">Bukti pendapatan</h2>
+                  <p className="text-xs text-secondary">Kode yang sudah ditukar pengguna</p>
+                </div>
+                <span className="font-mono text-xs text-muted tabular">
+                  {stats?.revenue_proof.length ?? 0} baris
+                </span>
+              </div>
+              <div className="max-h-[420px] overflow-auto scrollbar-thin">
+                {stats?.revenue_proof.length ? (
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 border-b border-hairline bg-raised text-secondary">
+                      <tr>
+                        <th className="px-4 py-2.5 font-medium">Kode</th>
+                        <th className="px-3 py-2.5 text-right font-medium">Kredit</th>
+                        <th className="px-3 py-2.5 text-right font-medium">Nominal</th>
+                        <th className="px-4 py-2.5 text-right font-medium">Ditukar</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {stats.revenue_proof.map((row) => (
+                        <tr
+                          key={`${row.code_preview}-${row.redeemed_at}`}
+                          className="transition-colors duration-150 ease-archival hover:bg-raised/40"
+                        >
+                          <td className="px-4 py-3 font-mono font-medium text-ink">
+                            {row.code_preview}
+                            {row.note ? (
+                              <span className="ml-2 font-sans text-xs font-normal text-muted">
+                                · {row.note}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono tabular">{row.credits}</td>
+                          <td className="px-3 py-3 text-right font-mono font-medium text-ink tabular">
+                            {formatIDR(row.price_idr)}
+                          </td>
+                          <td className="px-4 py-3 text-right text-secondary tabular">
+                            {formatDate(row.redeemed_at)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="px-5 py-12 text-center text-xs text-muted">
+                    Belum ada kode yang ditukar. Pendapatan akan muncul setelah pengguna memasukkan
+                    kode akses.
+                  </div>
+                )}
+              </div>
+              <div className="border-t border-hairline bg-canvas px-5 py-3 text-xs text-muted">
+                Nominal mengikuti harga paket saat kode dibuat. Verifikasi QRIS dilakukan manual
+                via WhatsApp.
+              </div>
+            </section>
+
+            <section id="riwayat-kode" className="scroll-mt-16 surface-card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+                <div>
+                  <h2 className="text-base font-medium text-ink">Riwayat kode akses</h2>
+                  <p className="text-xs text-secondary">100 kode terbaru (kode disamarkan)</p>
+                </div>
+                <span className="font-mono text-xs text-muted tabular">{codes.length}</span>
+              </div>
+              <div className="max-h-[420px] overflow-auto scrollbar-thin">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 border-b border-hairline bg-raised text-secondary">
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">Kode</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Kredit</th>
+                      <th className="px-3 py-2.5 font-medium">Status</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Dibuat</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {codes.map((row) => {
+                      const redeemed = row.status === "redeemed";
+                      return (
+                        <tr
+                          key={row.id}
+                          className="transition-colors duration-150 ease-archival hover:bg-raised/40"
+                        >
+                          <td className="px-4 py-3 font-mono font-medium text-ink">
+                            {row.code_preview ?? row.preview ?? "SR-••••-••••"}
+                          </td>
+                          <td className="px-3 py-3 text-right font-mono tabular">{row.credits}</td>
+                          <td className="px-3 py-3">
+                            <span className="inline-flex items-center gap-1.5 text-xs text-ink">
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  redeemed ? "bg-positive" : "bg-muted"
+                                }`}
+                                aria-hidden="true"
+                              />
+                              {redeemed ? "Terpakai" : "Tersedia"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right text-secondary tabular">
+                            {formatDate(row.created_at)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {!codes.length && (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-12 text-center text-xs text-muted">
+                          Belum ada kode. Buat paket pertama di panel di atas.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          {/* Anonymous events & recent jobs ledger */}
+          <section id="aktivitas" className="scroll-mt-16 mt-6 grid gap-6 lg:grid-cols-2">
+            <div className="surface-card p-5">
+              <h2 className="text-base font-medium text-ink">Peristiwa anonim</h2>
+              <p className="mt-0.5 text-xs text-secondary">
+                Frekuensi event pemakaian sistem tanpa identitas
+              </p>
+              <div className="mt-4 divide-y divide-hairline border-t border-hairline">
+                {stats?.usage.events.length ? (
+                  stats.usage.events.map((event) => (
+                    <div
+                      key={event.event}
+                      className="flex items-center justify-between py-2.5 text-xs"
+                    >
+                      <span className="font-mono text-ink">{event.event}</span>
+                      <span className="font-mono text-secondary tabular">{event.count}</span>
                     </div>
                   ))
                 ) : (
-                  <p className="text-[11px] text-pine-900/40">Belum ada penggunaan.</p>
+                  <p className="py-4 text-xs text-muted">Belum ada peristiwa tercatat.</p>
                 )}
               </div>
             </div>
 
-            <div className="card p-5">
-              <h2 className="font-display text-lg font-bold text-pine-950">Peristiwa anonim</h2>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {stats?.usage.events.length ? (
-                  stats.usage.events.map((event) => (
-                    <span key={event.event} className="pill">
-                      {event.event} <span className="text-pine-900/40">×{event.count}</span>
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-[11px] text-pine-900/40">Belum ada event.</span>
-                )}
-              </div>
-              <h3 className="mt-5 text-[9px] font-extrabold uppercase tracking-wider text-pine-900/40">
-                Job terbaru
-              </h3>
-              <ul className="mt-2 space-y-1.5">
+            <div className="surface-card p-5">
+              <h2 className="text-base font-medium text-ink">Job terbaru</h2>
+              <p className="mt-0.5 text-xs text-secondary">
+                Batch analisis terakhir (pseudonim)
+              </p>
+              <div className="mt-4 divide-y divide-hairline border-t border-hairline">
                 {stats?.usage.recent_jobs.length ? (
                   stats.usage.recent_jobs.map((job) => (
-                    <li key={`${job.id}-${job.created_at}`} className="flex items-center justify-between gap-2 text-[10.5px]">
-                      <span className="font-mono text-pine-900/55">{job.id}</span>
-                      <span className="text-pine-900/40">{job.paper_count} PDF</span>
-                      <span className="text-pine-900/35">{formatDate(job.created_at)}</span>
-                    </li>
+                    <div
+                      key={`${job.id}-${job.created_at}`}
+                      className="flex items-center justify-between gap-3 py-2.5 text-xs"
+                    >
+                      <span className="truncate font-mono text-ink">{job.id}</span>
+                      <span className="shrink-0 font-mono text-secondary tabular">
+                        {job.paper_count} PDF
+                      </span>
+                      <span className="shrink-0 text-muted tabular">
+                        {formatDate(job.created_at)}
+                      </span>
+                    </div>
                   ))
                 ) : (
-                  <li className="text-[11px] text-pine-900/40">Belum ada job.</li>
+                  <p className="py-4 text-xs text-muted">Belum ada job tercatat.</p>
                 )}
-              </ul>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <p className="mt-8 text-center text-[10px] text-pine-900/35">
-          Data pada halaman ini bersifat pseudonim. UU PDP No. 27/2022 · SaringRiset AI v1.0
-        </p>
+          <p className="mt-8 text-center font-mono text-xs text-muted">
+            Data pada halaman ini bersifat pseudonim · UU PDP No. 27/2022 · SaringRiset AI v1.0
+          </p>
+        </div>
       </main>
     </div>
   );

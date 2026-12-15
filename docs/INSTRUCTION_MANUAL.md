@@ -1,7 +1,7 @@
 # SaringRiset AI — Instruction Manual
 
 > **Course:** COMP6065001 — Artificial Intelligence (Digital Psychology: Information Overload)
-> **Live Web App:** https://saringriset-ai.vercel.app (in-app manual at `/manual`)
+> **Live Web App:** https://saringriset-ai.sclassbinus.com (in-app manual at `/manual`)
 > **API Health Endpoint:** https://saringriset-ai-api-production.up.railway.app/api/health
 > **Core Invariant:** Strictly extractive rhetorical classification (zero generative LLM APIs; zero paraphrasing; 100% verbatim source sentences with `[Hal. X]` page anchors).
 
@@ -39,7 +39,7 @@ flowchart LR
 ## 3. Quick Start Walkthrough (Web App)
 
 ### Option A — 1-Click Live Sample (Zero Upload Required)
-1. Open https://saringriset-ai.vercel.app.
+1. Open https://saringriset-ai.sclassbinus.com.
 2. Click **Try Sample PDF (EN + ID)** in the hero banner (or **Run EN + ID Sample** inside `#upload`).
 3. The backend runs live parsing and classification on two bundled research PDFs (one English biomedical/academic paper and one Indonesian SINTA-style paper) and scrolls directly to the interactive **Literature Matrix**.
 

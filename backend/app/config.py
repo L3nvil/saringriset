@@ -170,11 +170,16 @@ class Settings:
         origin.strip()
         for origin in _env_str(
             "CORS_ORIGINS",
-            "http://localhost:5173,http://localhost:8080,http://localhost:4173",
+            "http://localhost:5173,http://localhost:8080,http://localhost:4173,https://saringriset-ai.sclassbinus.com,https://saringriset-ai.vercel.app",
         ).split(",")
         if origin.strip()
     ))
-    cors_origin_regex: str = field(default_factory=lambda: _env_str("CORS_ORIGIN_REGEX", ""))
+    cors_origin_regex: str = field(
+        default_factory=lambda: _env_str(
+            "CORS_ORIGIN_REGEX",
+            r"^https://saringriset-ai\.(sclassbinus\.com|vercel\.app)$",
+        )
+    )
     enable_api_docs: bool = field(
         default_factory=lambda: _env_bool(
             "ENABLE_API_DOCS",

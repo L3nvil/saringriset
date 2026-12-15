@@ -114,7 +114,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
               <ul className="space-y-2 text-xs leading-relaxed text-pine-900/80">
                 <li className="flex items-start gap-2">
                   <BulletDot />
-                  <span>Hasil ekstraksi matriks disimpan sementara (TTL 24 jam) untuk ekspor .xlsx/.docx.</span>
+                  <span>Hasil matriks disimpan sementara selama 24 jam agar Anda bisa mengekspor .xlsx atau .docx.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <BulletDot />
@@ -149,7 +149,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
             <h3 className="label">Hak subjek data (UU PDP)</h3>
             <p className="text-sm leading-relaxed text-pine-900/80">
               Anda berhak mengakses, mengekspor, dan menghapus data kapan saja. Tombol di bawah
-              menghapus seluruh job, hasil ekstraksi, sesi, dan log anonim terkait dari database. Kode
+              menghapus riwayat analisis, hasil matriks, sesi, dan log anonim Anda dari database. Kode
               akses yang sudah dipakai tetap ditandai terpakai, dan kuota gratis tidak direset agar
               tetap adil.
             </p>
@@ -206,8 +206,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
           </div>
 
           <p className="prose-note">
-            Pertanyaan atau permintaan privasi dapat disampaikan melalui WhatsApp admin yang tercantum
-            pada modal paket.
+            Pertanyaan atau permintaan privasi dapat disampaikan lewat WhatsApp admin di jendela paket.
           </p>
         </div>
       </div>

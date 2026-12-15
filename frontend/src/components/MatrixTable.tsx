@@ -63,7 +63,7 @@ function LanguageBadge({ language }: { language: string }) {
           ? "border-amber-600/30 bg-amber-50 text-amber-950"
           : "border-pine-700/20 bg-pine-50 text-pine-900"
       }`}
-      title={isId ? "Terdeteksi Bahasa Indonesia" : "Detected English"}
+      title={isId ? "Terdeteksi Bahasa Indonesia" : "Terdeteksi Bahasa Inggris"}
     >
       <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0 opacity-75" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <circle cx="10" cy="10" r="7.25" />
@@ -148,7 +148,7 @@ function EvidenceCard({
         )}
       </button>
       <span className="sr-only" aria-live="polite">
-        {copied ? "Kalimat verbatim disalin ke papan klip" : ""}
+        {copied ? "Kalimat disalin" : ""}
       </span>
       {copied && (
         <span className="pointer-events-none absolute right-11 top-2.5 rounded-md bg-pine-950 px-2 py-1 text-[11px] font-bold text-white shadow-sm">
@@ -164,7 +164,7 @@ function EmptyCell({ filtered }: { filtered: boolean }) {
     <div className="rounded-xl border border-dashed border-pine-900/20 bg-paper/40 p-3 text-xs leading-relaxed text-pine-900/70">
       {filtered
         ? "Tidak ada kutipan yang cocok dengan filter aktif pada kolom ini."
-        : "Tidak ada kalimat dengan keyakinan cukup. Sel dibiarkan kosong — tidak diisi karangan."}
+        : "Belum ada kalimat yang cukup yakin untuk peran ini, sehingga sel dibiarkan kosong."}
     </div>
   );
 }
@@ -284,8 +284,8 @@ export default function MatrixTable({
                 </span>
               </div>
               <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-pine-900/75">
-                Setiap sel adalah kalimat verbatim dari PDF, lengkap dengan penanda halaman dan skor
-                keyakinan model. Tidak ada parafrase AI generatif.
+                Setiap sel berisi kalimat asli dari PDF beserta nomor halaman dan skor keyakinan, tanpa
+                ditulis ulang.
               </p>
             </div>
 
@@ -447,7 +447,7 @@ export default function MatrixTable({
 
         {/* Desktop scroll hint */}
         <div className="hidden items-center justify-between border-b border-pine-900/10 bg-pine-50/70 px-5 py-2 text-xs font-medium text-pine-900/75 lg:flex">
-          <span>Geser tabel ke kanan untuk meninjau seluruh 9 kolom · Kolom No &amp; Judul tetap menempel.</span>
+          <span>Geser tabel ke kanan untuk melihat 9 kolom. Kolom No dan Judul tetap terlihat.</span>
           <span className="tabular font-mono text-[11px] text-pine-900/70">9 kolom standar Literature Matrix</span>
         </div>
 
@@ -670,8 +670,8 @@ export default function MatrixTable({
         <div className="flex flex-col justify-between gap-3 border-t border-pine-900/15 bg-pine-50/75 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
           <p className="text-xs leading-relaxed text-pine-900/80">
             <strong className="font-bold text-pine-950">Cara verifikasi:</strong> buka PDF pada halaman{" "}
-            <span className="font-mono font-bold text-pine-950">[Hal. X]</span>, lalu cocokan kalimat di
-            dalam tanda kutip. Skor adalah probabilitas model, bukan jaminan kebenaran klaim.
+            <span className="font-mono font-bold text-pine-950">[Hal. X]</span>, lalu cocokkan kalimat di
+            dalam tanda kutip. Skor menunjukkan probabilitas model, bukan jaminan kebenaran klaim.
           </p>
           <div className="tabular flex shrink-0 flex-wrap items-center gap-3 text-xs font-bold text-pine-900/80">
             <span className="inline-flex items-center gap-1.5">

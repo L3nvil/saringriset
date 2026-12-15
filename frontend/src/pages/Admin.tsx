@@ -159,14 +159,14 @@ export default function Admin() {
   const [codeSearch, setCodeSearch] = useState("");
 
   useEffect(() => {
-    document.title = "Admin — SaringRiset AI";
+    document.title = "Admin | SaringRiset AI";
     const robots = document.createElement("meta");
     robots.name = "robots";
     robots.content = "noindex, nofollow";
     document.head.appendChild(robots);
     return () => {
       document.head.removeChild(robots);
-      document.title = "SaringRiset AI — Literature Matrix tanpa halusinasi";
+      document.title = "SaringRiset AI | Literature Matrix Ekstraktif";
     };
   }, []);
 
@@ -398,7 +398,7 @@ export default function Admin() {
           <section className="card p-5 sm:p-6">
             <h2 className="font-display text-xl font-bold text-pine-950">Buat kode akses</h2>
             <p className="mt-1 text-xs leading-relaxed text-pine-900/75">
-              Kode disimpan sebagai hash SHA-256. Kode plaintext hanya tampil sekali di panel bawah.
+              Kode disimpan sebagai hash SHA-256. Kode asli hanya tampil sekali di bawah setelah dibuat.
             </p>
             <form onSubmit={generate} className="mt-4 space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
@@ -675,7 +675,7 @@ export default function Admin() {
             </div>
 
             <div className="card p-5">
-              <h2 className="font-display text-lg font-bold text-pine-950">Peristiwa anonim</h2>
+              <h2 className="font-display text-lg font-bold text-pine-950">Aktivitas anonim</h2>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {stats?.usage.events.length ? (
                   stats.usage.events.map((event) => (
@@ -684,7 +684,7 @@ export default function Admin() {
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-pine-900/70">Belum ada event.</span>
+                  <span className="text-xs text-pine-900/70">Belum ada aktivitas.</span>
                 )}
               </div>
               <h3 className="mt-5 text-xs font-extrabold uppercase tracking-wider text-pine-900/75">
@@ -708,7 +708,7 @@ export default function Admin() {
         </section>
 
         <p className="mt-8 text-center text-xs text-pine-900/70">
-          Data pada halaman ini bersifat pseudonim. UU PDP No. 27/2022 · SaringRiset AI v1.0
+          Data di halaman ini hanya memuat ID acak tanpa identitas pengguna. UU PDP No. 27/2022 · SaringRiset AI v1.0
         </p>
       </main>
     </div>

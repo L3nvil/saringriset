@@ -38,10 +38,10 @@ const DEFAULT_CONFIG: PublicConfig = {
 };
 
 const PIPELINE_STEPS = [
-  "Mengekstrak teks per halaman & memperbaiki pemenggalan kata (PyMuPDF)…",
-  "Mendeteksi bahasa (EN/ID), tajuk bagian, dan batas kalimat verbatim…",
-  "Mengklasifikasikan 5 peran retoris (Latar, Tujuan, Metode, Hasil, Kesimpulan)…",
-  "Memverifikasi substring verbatim, penanda [Hal. X], dan menyusun matriks…",
+  "Membaca teks tiap halaman PDF…",
+  "Mendeteksi bahasa (ID/EN), judul bagian, dan batas kalimat…",
+  "Mengelompokkan kalimat ke 5 peran (Latar, Tujuan, Metode, Hasil, Kesimpulan)…",
+  "Mencocokkan nomor halaman [Hal. X] dan menyusun matriks…",
 ];
 
 const HERO_SAMPLES = {
@@ -106,7 +106,7 @@ const HERO_SAMPLES = {
 const BENCHMARK_DATA = {
   pubmed: {
     title: "PubMed 20k RCT",
-    subtitle: "30.135 kalimat uji · split disjoin per dokumen (nol kebocoran) · target ≥85% tercapai di semua model",
+    subtitle: "30.135 kalimat uji · dipisah per dokumen (tanpa kebocoran uji) · seluruh model melewati target ≥85%",
     rows: [
       { name: "SciBERT-doc (BiGRU, Colab L4 BF16)", acc: 93.25, mf1: 88.38, tag: "Tertinggi · ≥85% semua metrik", highlight: true },
       { name: "TF-IDF + LinearSVM (aktif di cloud API)", acc: 88.56, mf1: 83.56, tag: "Ringan · 2 ms CPU", highlight: false },
@@ -116,7 +116,7 @@ const BENCHMARK_DATA = {
   },
   csabstruct: {
     title: "CSAbstruct (Cohan et al., 2019)",
-    subtitle: "1.349 kalimat uji · melampaui publikasi SciBERT Cohan-2019 (~83,1% micro-F1) · tanpa kebocoran test",
+    subtitle: "1.349 kalimat uji · di atas publikasi SciBERT Cohan-2019 (~83,1% micro-F1) · tanpa kebocoran uji",
     rows: [
       { name: "Calibrated 7-Backbone Seq-Doc Ensemble", acc: 84.8, mf1: 83.31, tag: "+1,70 poin di atas SOTA 2019", highlight: true },
       { name: "SciBERT-doc (110M, single model)", acc: 84.43, mf1: 82.54, tag: "Single model terbaik", highlight: false },
@@ -239,7 +239,7 @@ function HeroPreview() {
 
             <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-pine-900/25 bg-white px-3 py-2.5">
               <span className="text-xs font-semibold text-pine-900/75">
-                Sel tanpa bukti kuat dibiarkan kosong — tidak pernah dikarang.
+                Sel tanpa bukti kuat dibiarkan kosong, tidak dikarang.
               </span>
               <span className="shrink-0 rounded-md bg-pine-800 px-2.5 py-1 text-xs font-bold text-white">
                 .xlsx / .docx
@@ -639,7 +639,7 @@ export default function Home() {
             <div className="animate-fade-up">
               <span className="eyebrow">
                 <span className="h-1.5 w-1.5 rounded-full bg-pine-600" aria-hidden="true" />
-                Zero-hallucination · 100% ekstraktif
+                Ekstraktif murni · tanpa halusinasi
               </span>
               <h1 className="mt-5 font-display text-[2.45rem] font-bold leading-[1.06] tracking-tight text-pine-950 sm:text-5xl lg:text-[3.5rem]">
                 Review 10 jurnal,{" "}
@@ -653,10 +653,11 @@ export default function Home() {
                 sitasi karangan.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-[1.65] text-pine-900/80">
-                SaringRiset AI menyusun <strong className="font-bold text-pine-950">Literature Matrix</strong>{" "}
-                dari kumpulan PDF jurnal EN &amp; ID — setiap sel adalah kalimat asli verbatim lengkap
-                dengan penanda <span className="font-mono text-sm font-bold text-pine-900">[Hal. X]</span>{" "}
-                dan skor keyakinan model. Tanpa API LLM generatif.
+                Unggah kumpulan PDF jurnal bahasa Indonesia atau Inggris untuk menyusun{" "}
+                <strong className="font-bold text-pine-950">Literature Matrix</strong>. Setiap sel berisi
+                kalimat asli dari PDF, nomor halaman{" "}
+                <span className="font-mono text-sm font-bold text-pine-900">[Hal. X]</span>, dan skor
+                keyakinan model. Semua berjalan di server tanpa API LLM.
               </p>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -698,9 +699,9 @@ export default function Home() {
           <div className="container-page grid grid-cols-2 divide-x divide-y divide-pine-900/10 sm:grid-cols-4 sm:divide-y-0">
             {[
               ["93,25%", "Akurasi PubMed 20k RCT"],
-              ["100%", "Kalimat verbatim & [Hal. X]"],
-              ["0", "Panggilan LLM generatif"],
-              [formatIDR(config.pack_price_idr), `Paket ${config.pack_credits} PDF pascagratis`],
+              ["100%", "Kalimat asli & [Hal. X]"],
+              ["0", "API LLM eksternal"],
+              [formatIDR(config.pack_price_idr), `Untuk ${config.pack_credits} PDF berikutnya`],
             ].map(([value, label]) => (
               <div key={label} className="px-4 py-5 text-center sm:py-6">
                 <div className="tabular font-display text-2xl font-bold text-pine-950 sm:text-3xl">
@@ -718,13 +719,13 @@ export default function Home() {
             <div className="mx-auto max-w-4xl">
               <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <span className="eyebrow">Langkah 1 · Unggah Batch</span>
+                  <span className="eyebrow">Langkah 1 · Unggah PDF</span>
                   <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950 sm:text-4xl">
-                    Satu batch. Satu matriks.
+                    Susun matriks dari kumpulan PDF
                   </h2>
                   <p className="mt-2 max-w-xl text-sm leading-relaxed text-pine-900/75">
                     Unggah hingga {config.max_batch_files} PDF sekaligus (maks. {config.max_pdf_mb} MB per
-                    berkas). Cocok untuk review jurnal, makalah, PKM, skripsi, dan tesis.
+                    file) untuk review jurnal, makalah, PKM, skripsi, atau tesis.
                   </p>
                 </div>
                 <div className="flex items-center justify-between gap-4 rounded-2xl border border-pine-900/15 bg-white px-4 py-3 shadow-sm sm:block sm:text-right">
@@ -761,7 +762,7 @@ export default function Home() {
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-pine-900/70">
                     PDF berteks (bukan hasil pindai gambar). Maks. {config.max_batch_files} file ·{" "}
-                    {config.max_pdf_mb} MB per file · berkas mentah langsung dihapus setelah parsing.
+                    {config.max_pdf_mb} MB per file · file PDF langsung dihapus setelah teks dibaca.
                   </p>
                   <input
                     ref={inputRef}
@@ -1062,34 +1063,35 @@ export default function Home() {
         <section id="cara-kerja" className="scroll-mt-24 border-t border-pine-900/15 bg-white/75 py-14 sm:py-20">
           <div className="container-page">
             <div className="mx-auto max-w-2xl text-center">
-              <span className="eyebrow">Kenapa bukan chatbot?</span>
+              <span className="eyebrow">Cara kerja</span>
               <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950 sm:text-4xl">
-                LLM mengarang. SaringRiset <span className="text-pine-600">menunjuk.</span>
+                Mengutip kalimat asli,{" "}
+                <span className="text-pine-600">bukan meringkas ulang</span>
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-pine-900/75 sm:text-base">
-                Chatbot sering menulis ulang atau mengarang kutipan yang terdengar meyakinkan. Di sini,
-                model hanya memberi label peran pada kalimat yang memang ada di PDF Anda.
+                Chatbot AI kerap menulis ulang kalimat atau mengarang kutipan yang terdengar meyakinkan.
+                SaringRiset hanya memilih dan melabeli kalimat yang memang tertulis di PDF Anda.
               </p>
             </div>
             <div className="mt-10 grid gap-5 md:grid-cols-3">
               {[
                 {
-                  title: "Setiap sel punya alamat jelas",
-                  body: "Kalimat verbatim + penanda [Hal. X] + skor keyakinan. Tanpa parafrase, tanpa sitasi rekaan.",
+                  title: "Setiap sel punya alamat halaman",
+                  body: "Setiap kutipan menyertakan nomor halaman [Hal. X] dan skor keyakinan, sehingga Anda bisa mengeceknya langsung di PDF.",
                   icon: (
                     <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" />
                   ),
                 },
                 {
-                  title: "Nol API LLM generatif",
-                  body: "SciBERT INT8 / TF-IDF+SVM / deteksi tajuk EN-ID berjalan di server sendiri. PDF tidak dikirim ke pihak ketiga.",
+                  title: "Berjalan tanpa API LLM",
+                  body: "Klasifikasi memakai SciBERT INT8, TF-IDF+SVM, dan aturan tajuk bahasa Indonesia langsung di server. Isi PDF tidak dikirim ke layanan AI eksternal.",
                   icon: (
                     <path d="M12 3 4.5 6v5.2c0 4.5 3.1 8.7 7.5 9.8 4.4-1.1 7.5-5.3 7.5-9.8V6L12 3Zm3.2 6.2-4 4a1 1 0 0 1-1.4 0L8 11.4l1.4-1.4 1.1 1.1 3.3-3.3 1.4 1.4Z" />
                   ),
                 },
                 {
-                  title: "Siap untuk review & skripsi",
-                  body: "Batch hingga 10 PDF, pencarian & filter keyakinan, serta ekspor .xlsx/.docx lanskap siap masuk lampiran.",
+                  title: "Untuk review jurnal hingga skripsi",
+                  body: "Proses sampai 10 PDF sekaligus, saring kutipan menurut skor keyakinan, lalu unduh tabel ke Excel (.xlsx) atau Word (.docx) lanskap.",
                   icon: (
                     <path d="M4 4h16v16H4V4Zm3 4h10M7 11h10M7 14h6" />
                   ),
@@ -1130,15 +1132,15 @@ export default function Home() {
           <div className="container-page">
             <div className="grid items-start gap-8 lg:grid-cols-[0.92fr_1.08fr]">
               <div>
-                <span className="eyebrow">Reproducible ML Pipeline</span>
+                <span className="eyebrow">Benchmark ML Reproducible</span>
                 <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950 sm:text-4xl">
-                  Bukan klaim. Ada benchmark terukur.
+                  Hasil uji di PubMed 20k RCT dan CSAbstruct
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-pine-900/75 sm:text-base">
-                  Pipeline benchmark membandingkan TF-IDF+LinearSVM, TF-IDF+RandomForest, SciBERT
-                  sentence-level (ekspor ONNX INT8), dan arsitektur sequential document-level (Cohan-2019
-                  BiGRU) pada split dokumen disjoin di <strong>PubMed 20k RCT</strong> dan{" "}
-                  <strong>CSAbstruct</strong>.
+                  Pipeline benchmark membandingkan TF-IDF+LinearSVM, TF-IDF+RandomForest, SciBERT per
+                  kalimat (ekspor ONNX INT8), dan model sequential per dokumen (Cohan-2019 BiGRU) pada
+                  pemisahan berbasis dokumen (tanpa kebocoran artikel antara data latih dan uji) di{" "}
+                  <strong>PubMed 20k RCT</strong> dan <strong>CSAbstruct</strong>.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2">
                   {["SciBERT-doc 93,25%", "TF-IDF+SVM 88,56%", "ONNX INT8 87,88%", "CSAbstruct 84,80%"].map((item) => (
@@ -1221,8 +1223,8 @@ export default function Home() {
                 </div>
 
                 <div className="border-t border-pine-900/10 bg-pine-50/75 px-4 py-3 text-xs leading-relaxed text-pine-900/75">
-                  Skor keyakinan pada aplikasi adalah probabilitas kelas model, bukan jaminan kebenaran
-                  ilmiah. Selalu verifikasi kutipan melalui penanda <span className="font-mono font-bold">[Hal. X]</span>.
+                  Skor keyakinan menunjukkan probabilitas klasifikasi model, bukan jaminan kebenaran isi
+                  artikel. Tetap cek kutipan di <span className="font-mono font-bold">[Hal. X]</span>.
                 </div>
               </div>
             </div>
@@ -1283,14 +1285,14 @@ export default function Home() {
               <div className="col-span-2 sm:col-span-1">
                 <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/75">Kontak</h3>
                 <p className="mt-3 text-xs leading-relaxed text-white/80">
-                  Konfirmasi pembayaran QRIS dan aktivasi kode akses melalui WhatsApp admin pada modal paket.
+                  Konfirmasi pembayaran QRIS dan aktivasi kode akses lewat WhatsApp admin di jendela paket.
                 </p>
               </div>
             </div>
           </div>
           <div className="mt-10 flex flex-col justify-between gap-2 border-t border-white/15 pt-5 text-xs text-white/70 sm:flex-row">
             <p>© {new Date().getFullYear()} SaringRiset AI. Hasil ekstraktif, bukan nasihat akademik.</p>
-            <p>Zero-hallucination by design · nol API LLM eksternal.</p>
+            <p>Ekstraktif murni, tanpa API LLM eksternal.</p>
           </div>
         </div>
       </footer>

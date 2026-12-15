@@ -173,7 +173,8 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 </span>
               </div>
               <p className="prose-note mt-3">
-                Scan dengan aplikasi bank atau e-wallet QRIS apa pun. Nominal pas mempercepat verifikasi kode.
+                Scan dengan aplikasi bank atau e-wallet QRIS apa pun. Bayar sesuai nominal agar
+                verifikasi lebih cepat.
               </p>
             </div>
 
@@ -183,7 +184,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                   "Scan QRIS dan bayar sesuai nominal paket.",
                   "Kirim bukti pembayaran ke WhatsApp admin.",
                   `Terima kode akses ${pack.credits} kredit (format SR-XXXX-XXXX).`,
-                  "Masukkan kode di bawah — kuota langsung aktif.",
+                  "Masukkan kode di bawah untuk langsung menambah kuota.",
                 ].map((step, index) => (
                   <li key={step} className="flex items-start gap-3">
                     <span className="tabular flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pine-800 text-xs font-extrabold text-white">
@@ -256,8 +257,8 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
 
         <div className="border-t border-pine-900/15 bg-white/80 px-5 py-3 text-center">
           <p className="text-xs leading-relaxed text-pine-900/70">
-            Pembayaran diproses di luar aplikasi (QRIS + verifikasi manual admin). Aplikasi tidak
-            menyimpan data kartu atau bukti transfer. Diproses sesuai UU PDP No. 27/2022.
+            Pembayaran diproses di luar aplikasi lewat QRIS dan verifikasi manual admin. Aplikasi tidak
+            menyimpan data kartu atau bukti transfer. Data sesi Anda diproses sesuai UU PDP No. 27/2022.
           </p>
         </div>
       </div>

@@ -30,7 +30,7 @@ function StatCard({
 }) {
   return (
     <div className={`card p-4 sm:p-5 ${accent ? "border-amber-500/40 bg-amber-50/75" : ""}`}>
-      <p className="text-xs font-extrabold uppercase tracking-[0.11em] text-pine-900/75">{label}</p>
+      <p className="text-xs font-extrabold uppercase tracking-[0.1em] text-pine-900/75">{label}</p>
       {loading ? (
         <div className="skeleton mt-2 h-8 w-28" />
       ) : (
@@ -38,7 +38,7 @@ function StatCard({
           {value}
         </p>
       )}
-      <p className="mt-1 text-xs leading-relaxed text-pine-900/70">{hint}</p>
+      <p className="mt-1 text-xs text-pine-900/70">{hint}</p>
     </div>
   );
 }
@@ -69,8 +69,8 @@ function LoginScreen({
 
   return (
     <div className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
-        <Link to="/" className="mb-8 flex items-center justify-center gap-2.5">
+      <div className="w-full max-w-sm">
+        <Link to="/" className="mb-6 flex items-center justify-center gap-2.5">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pine-900 text-white shadow-sm">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
               <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" strokeLinejoin="round" strokeLinecap="round" />
@@ -78,24 +78,20 @@ function LoginScreen({
           </span>
           <span className="font-display text-xl font-bold text-pine-950">SaringRiset AI</span>
         </Link>
-        <div className="card p-6 sm:p-8">
-          <span className="eyebrow">Area Admin</span>
-          <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-pine-950">
-            Masuk ke dashboard
+        <div className="card p-6">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-pine-950">
+            Admin Console
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-pine-900/75">
-            Kelola kode akses, pantau pendapatan QRIS terverifikasi, dan unduh log penggunaan anonim.
-          </p>
-          <form onSubmit={submit} className="mt-6 space-y-4">
+          <form onSubmit={submit} className="mt-5 space-y-4">
             <div>
               <label htmlFor="admin-password" className="label">
-                Kata sandi admin
+                Password
               </label>
               <div className="relative">
                 <input
                   id="admin-password"
                   type={show ? "text" : "password"}
-                  className="input pr-24"
+                  className="input pr-20"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   autoComplete="current-password"
@@ -106,28 +102,25 @@ function LoginScreen({
                   type="button"
                   onClick={() => setShow((value) => !value)}
                   className="absolute right-1.5 top-1/2 flex min-h-[34px] -translate-y-1/2 cursor-pointer items-center rounded-lg px-2.5 text-xs font-bold text-pine-900/75 hover:bg-pine-900/10 hover:text-pine-950"
-                  aria-label={show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                  aria-label={show ? "Hide password" : "Show password"}
                 >
-                  {show ? "Sembunyi" : "Lihat"}
+                  {show ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
             {error && (
-              <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-900">
+              <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-900">
                 {error}
               </p>
             )}
-            <button type="submit" className="btn-primary w-full py-3" disabled={loading || !password}>
-              {loading ? "Memeriksa…" : "Masuk"}
+            <button type="submit" className="btn-primary w-full" disabled={loading || !password}>
+              {loading ? "Signing in…" : "Sign in"}
             </button>
           </form>
-          <p className="mt-5 text-center text-xs leading-relaxed text-pine-900/70">
-            Kata sandi diatur melalui variabel <code className="font-mono font-semibold text-pine-950">ADMIN_PASSWORD</code>.
-          </p>
         </div>
-        <p className="mt-6 text-center text-xs text-pine-900/75">
+        <p className="mt-5 text-center text-xs text-pine-900/75">
           <Link to="/" className="font-bold underline underline-offset-2 hover:text-pine-950">
-            ← Kembali ke aplikasi
+            ← Back to app
           </Link>
         </p>
       </div>
@@ -195,9 +188,9 @@ export default function Admin() {
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         logout();
-        setError("Sesi admin berakhir. Silakan masuk kembali.");
+        setError("Session expired. Sign in again.");
       } else {
-        setError(caught instanceof ApiError ? caught.message : "Gagal memuat data admin.");
+        setError(caught instanceof ApiError ? caught.message : "Failed to load admin data.");
       }
     } finally {
       setLoading(false);
@@ -237,7 +230,7 @@ export default function Admin() {
       await load(token);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) logout();
-      setError(caught instanceof ApiError ? caught.message : "Gagal membuat kode.");
+      setError(caught instanceof ApiError ? caught.message : "Failed to generate codes.");
     } finally {
       setGenerating(false);
     }
@@ -247,7 +240,7 @@ export default function Admin() {
     try {
       await navigator.clipboard.writeText(value);
       setCopyState(key);
-      window.setTimeout(() => setCopyState(""), 1800);
+      window.setTimeout(() => setCopyState(""), 1600);
     } catch {
       setCopyState("");
     }
@@ -283,41 +276,35 @@ export default function Admin() {
                 <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" strokeLinejoin="round" strokeLinecap="round" />
               </svg>
             </span>
-            <div>
-              <p className="font-display text-lg font-bold leading-none">SaringRiset AI</p>
-              <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/75">
-                Admin Console
-              </p>
-            </div>
+            <span className="font-display text-lg font-bold leading-none">
+              SaringRiset AI <span className="font-sans text-xs font-semibold text-white/70">/ Admin</span>
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <Link
               to="/"
-              className="btn-sm inline-flex min-h-[40px] items-center rounded-xl border border-white/20 bg-white/10 px-3.5 text-xs font-bold text-white transition-colors hover:bg-white/20"
+              className="inline-flex min-h-[38px] items-center rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20"
             >
-              Lihat aplikasi
+              App
             </Link>
             <button
               type="button"
               onClick={logout}
-              className="inline-flex min-h-[40px] cursor-pointer items-center rounded-xl border border-white/20 px-3.5 text-xs font-bold text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+              className="inline-flex min-h-[38px] cursor-pointer items-center rounded-xl border border-white/20 px-3 text-xs font-bold text-white/90 transition-colors hover:bg-white/15 hover:text-white"
             >
-              Keluar
+              Sign out
             </button>
           </div>
         </div>
       </header>
 
-      <main className="container-page pt-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <span className="eyebrow">Dashboard</span>
-            <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-pine-950">
-              Kode akses &amp; bukti pendapatan
+      <main className="container-page pt-7">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-pine-950 sm:text-3xl">
+              Codes &amp; Revenue
             </h1>
-            <p className="mt-1.5 text-sm text-pine-900/75">
-              Statistik anonim sesuai UU PDP. Tidak ada nama file, teks PDF, atau identitas pengguna.
-            </p>
+            <span className="pill bg-pine-50 text-pine-900">Anonymized · UU PDP</span>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -328,7 +315,7 @@ export default function Admin() {
                 try {
                   await downloadAdminLogs(token);
                 } catch (caught) {
-                  setError(caught instanceof ApiError ? caught.message : "Gagal mengunduh log CSV.");
+                  setError(caught instanceof ApiError ? caught.message : "CSV download failed.");
                 } finally {
                   setDownloadingLogs(false);
                 }
@@ -339,7 +326,7 @@ export default function Admin() {
               <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 <path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              {downloadingLogs ? "Menyiapkan…" : "Unduh CSV log anonim"}
+              {downloadingLogs ? "Exporting…" : "Logs CSV"}
             </button>
             <button
               type="button"
@@ -350,61 +337,61 @@ export default function Admin() {
               <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 <path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              {loading ? "Memuat…" : "Muat ulang"}
+              {loading ? "Loading…" : "Refresh"}
             </button>
           </div>
         </div>
 
         {warning && (
-          <div className="mt-4 rounded-xl border border-amber-400/50 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">
+          <div className="mt-4 rounded-xl border border-amber-400/50 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-950">
             {warning}
           </div>
         )}
         {error && (
-          <div role="alert" className="mt-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-900">
+          <div role="alert" className="mt-4 rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-900">
             {error}
           </div>
         )}
 
-        <section className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
-            label="Pendapatan terverifikasi"
+            label="Revenue"
             value={stats ? formatIDR(stats.codes.revenue_idr) : "—"}
-            hint={stats ? `${stats.codes.redeemed} kode terpakai · ${stats.codes.credits_redeemed} kredit` : "Memuat data"}
+            hint={stats ? `${stats.codes.redeemed} redeemed · ${stats.codes.credits_redeemed} credits` : "—"}
             loading={loading && !stats}
             accent
           />
           <StatCard
-            label="Kode akses"
+            label="Codes"
             value={stats ? `${stats.codes.redeemed} / ${stats.codes.generated}` : "—"}
-            hint="terpakai / dibuat"
+            hint="redeemed / total"
             loading={loading && !stats}
           />
           <StatCard
-            label="PDF diproses"
+            label="PDFs"
             value={stats ? String(stats.usage.papers_processed) : "—"}
-            hint={stats ? `${stats.usage.jobs} job analisis` : "Memuat data"}
+            hint={stats ? `${stats.usage.jobs} jobs` : "—"}
             loading={loading && !stats}
           />
           <StatCard
-            label="Sesi unik (anonim)"
+            label="Sessions"
             value={stats ? String(stats.usage.unique_sessions) : "—"}
-            hint="hash sesi, bukan identitas"
+            hint="hashed · no PII"
             loading={loading && !stats}
           />
         </section>
 
-        <div className="mt-6 grid gap-5 lg:grid-cols-[0.92fr_1.08fr]">
-          <section className="card p-5 sm:p-6">
-            <h2 className="font-display text-xl font-bold text-pine-950">Buat kode akses</h2>
-            <p className="mt-1 text-xs leading-relaxed text-pine-900/75">
-              Kode disimpan sebagai hash SHA-256. Kode asli hanya tampil sekali di bawah setelah dibuat.
-            </p>
-            <form onSubmit={generate} className="mt-4 space-y-3.5">
+        <div className="mt-5 grid gap-5 lg:grid-cols-[0.92fr_1.08fr]">
+          <section className="card p-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="font-display text-xl font-bold text-pine-950">Generate Codes</h2>
+              <span className="text-xs font-medium text-pine-900/65">SHA-256 · shown once</span>
+            </div>
+            <form onSubmit={generate} className="mt-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="pack-count" className="label">
-                    Jumlah kode
+                    Count
                   </label>
                   <input
                     id="pack-count"
@@ -418,7 +405,7 @@ export default function Admin() {
                 </div>
                 <div>
                   <label htmlFor="pack-credits" className="label">
-                    Kredit per kode
+                    Credits / code
                   </label>
                   <input
                     id="pack-credits"
@@ -433,87 +420,77 @@ export default function Admin() {
               </div>
               <div>
                 <label htmlFor="pack-note" className="label">
-                  Catatan (opsional)
+                  Note (optional)
                 </label>
                 <input
                   id="pack-note"
                   className="input"
-                  placeholder="mis. batch WhatsApp 15 Des"
+                  placeholder="WA batch 15 Dec"
                   value={note}
                   maxLength={200}
                   onChange={(event) => setNote(event.target.value)}
                 />
               </div>
-              <button type="submit" className="btn-primary w-full py-3" disabled={generating}>
-                {generating ? "Membuat kode…" : `Buat ${count} kode × ${credits} kredit`}
+              <button type="submit" className="btn-primary w-full" disabled={generating}>
+                {generating ? "Generating…" : `Generate ${count} × ${credits} PDF`}
               </button>
             </form>
 
             {generatedCodes.length > 0 && (
-              <div className="mt-5 rounded-2xl border border-pine-700/25 bg-pine-50 p-4" aria-live="polite">
+              <div className="mt-4 border-t border-pine-900/15 pt-4" aria-live="polite">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-pine-950">
-                    Kode baru ({generatedCodes.length})
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-pine-900">
+                    New ({generatedCodes.length})
                   </h3>
                   <button
                     type="button"
-                    className="btn-ghost btn-sm bg-white"
+                    className="btn-ghost btn-sm"
                     onClick={() =>
                       copy(
-                        generatedCodes.map((item) => `${item.code} (${item.credits} kredit)`).join("\n"),
+                        generatedCodes.map((item) => `${item.code} (${item.credits} PDF)`).join("\n"),
                         "all",
                       )
                     }
                   >
-                    {copyState === "all" ? "Tersalin!" : "Salin semua"}
+                    {copyState === "all" ? "Copied" : "Copy all"}
                   </button>
                 </div>
-                <ul className="mt-3 space-y-2">
+                <ul className="mt-2.5 divide-y divide-pine-900/10 rounded-xl border border-pine-700/20 bg-pine-50/60">
                   {generatedCodes.map((item) => (
-                    <li
-                      key={item.code}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-pine-900/15 bg-white px-3.5 py-2.5"
-                    >
+                    <li key={item.code} className="flex items-center justify-between gap-2 px-3 py-2">
                       <code className="font-mono text-sm font-bold tracking-wider text-pine-950">
                         {item.code}
                       </code>
                       <button
                         type="button"
                         onClick={() => copy(item.code, item.code)}
-                        className="min-h-[34px] cursor-pointer rounded-lg px-2.5 text-xs font-bold text-pine-800 hover:bg-pine-50 hover:text-pine-950"
+                        className="min-h-[32px] cursor-pointer rounded-lg px-2 text-xs font-bold text-pine-800 hover:bg-white"
                       >
-                        {copyState === item.code ? "Tersalin" : "Salin"}
+                        {copyState === item.code ? "Copied" : "Copy"}
                       </button>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-xs leading-relaxed text-pine-900/75">
-                  Kirimkan kode melalui WhatsApp setelah pembayaran QRIS terverifikasi. Simpan sebelum
-                  meninggalkan halaman.
-                </p>
               </div>
             )}
           </section>
 
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-pine-900/15 px-5 py-4">
-              <div>
-                <h2 className="font-display text-xl font-bold text-pine-950">Bukti pendapatan</h2>
-                <p className="text-xs text-pine-900/70">Kode yang telah ditukar pengguna</p>
-              </div>
+              <h2 className="font-display text-xl font-bold text-pine-950">Revenue Proof</h2>
               <span className="pill tabular bg-pine-50 text-pine-900">
-                {stats?.revenue_proof.length ?? 0} transaksi
+                {stats?.revenue_proof.length ?? 0} redeemed
               </span>
             </div>
-            <div className="max-h-[420px] overflow-auto scrollbar-thin">
+            <div className="max-h-[400px] overflow-auto scrollbar-thin">
               {stats?.revenue_proof.length ? (
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 bg-paper text-[11px] uppercase tracking-wider text-pine-900/75">
                     <tr>
-                      <th className="px-4 py-2.5 font-extrabold">Kode</th>
-                      <th className="px-3 py-2.5 font-extrabold">Kredit</th>
-                      <th className="px-3 py-2.5 font-extrabold">Nominal</th>
-                      <th className="px-3 py-2.5 font-extrabold">Ditukar</th>
+                      <th className="px-4 py-2.5 font-extrabold">Code</th>
+                      <th className="px-3 py-2.5 font-extrabold">PDF</th>
+                      <th className="px-3 py-2.5 font-extrabold">Amount</th>
+                      <th className="px-3 py-2.5 font-extrabold">Redeemed</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-pine-900/10">
@@ -536,31 +513,26 @@ export default function Admin() {
                 </table>
               ) : (
                 <div className="px-5 py-12 text-center text-sm text-pine-900/70">
-                  Belum ada kode yang ditukar. Pendapatan akan muncul di sini setelah pengguna
-                  menukarkan kode akses.
+                  No redeemed codes yet.
                 </div>
               )}
             </div>
-            <div className="border-t border-pine-900/15 bg-pine-50/70 px-5 py-3 text-xs text-pine-900/75">
-              Nominal adalah harga paket tercatat saat kode dibuat. Verifikasi QRIS dilakukan manual via
-              WhatsApp; aplikasi ini bukan payment gateway.
+            <div className="border-t border-pine-900/15 bg-pine-50/70 px-5 py-2.5 text-xs text-pine-900/70">
+              Manual QRIS verification · non-gateway ledger.
             </div>
           </section>
         </div>
 
-        <section className="mt-6 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <section className="mt-5 grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="card overflow-hidden">
             <div className="flex flex-col justify-between gap-3 border-b border-pine-900/15 px-5 py-4 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="font-display text-xl font-bold text-pine-950">Riwayat kode akses</h2>
-                <p className="text-xs text-pine-900/70">100 kode terbaru · kode disamarkan</p>
-              </div>
-              <div className="inline-flex rounded-xl border border-pine-900/15 bg-paper p-0.5" role="group" aria-label="Filter status kode">
+              <h2 className="font-display text-xl font-bold text-pine-950">Code History</h2>
+              <div className="inline-flex rounded-xl border border-pine-900/15 bg-paper p-0.5" role="group" aria-label="Status filter">
                 {(
                   [
-                    ["all", "Semua"],
-                    ["unused", "Tersedia"],
-                    ["redeemed", "Terpakai"],
+                    ["all", "All"],
+                    ["unused", "Unused"],
+                    ["redeemed", "Redeemed"],
                   ] as const
                 ).map(([status, label]) => (
                   <button
@@ -582,26 +554,26 @@ export default function Admin() {
 
             <div className="border-b border-pine-900/10 bg-paper/50 px-5 py-2.5">
               <label htmlFor="admin-code-search" className="sr-only">
-                Cari kode atau catatan
+                Search code or note
               </label>
               <input
                 id="admin-code-search"
                 type="search"
                 value={codeSearch}
                 onChange={(event) => setCodeSearch(event.target.value)}
-                placeholder="Cari prefix kode atau catatan…"
+                placeholder="Filter prefix or note…"
                 className="input min-h-[38px] text-xs"
               />
             </div>
 
-            <div className="max-h-[420px] overflow-auto scrollbar-thin">
+            <div className="max-h-[400px] overflow-auto scrollbar-thin">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-paper text-[11px] uppercase tracking-wider text-pine-900/75">
                   <tr>
-                    <th className="px-4 py-2.5 font-extrabold">Kode</th>
-                    <th className="px-3 py-2.5 font-extrabold">Kredit</th>
+                    <th className="px-4 py-2.5 font-extrabold">Code</th>
+                    <th className="px-3 py-2.5 font-extrabold">PDF</th>
                     <th className="px-3 py-2.5 font-extrabold">Status</th>
-                    <th className="px-3 py-2.5 font-extrabold">Dibuat</th>
+                    <th className="px-3 py-2.5 font-extrabold">Created</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-pine-900/10">
@@ -630,7 +602,7 @@ export default function Admin() {
                             }`}
                             aria-hidden="true"
                           />
-                          {row.status === "redeemed" ? "Terpakai" : "Tersedia"}
+                          {row.status === "redeemed" ? "Redeemed" : "Unused"}
                         </span>
                       </td>
                       <td className="tabular px-3 py-3 text-pine-900/75">{formatDate(row.created_at)}</td>
@@ -639,9 +611,7 @@ export default function Admin() {
                   {!filteredCodes.length && (
                     <tr>
                       <td colSpan={4} className="px-4 py-10 text-center text-sm text-pine-900/70">
-                        {codes.length
-                          ? "Tidak ada kode yang cocok dengan filter."
-                          : "Belum ada kode. Buat paket pertama di panel kiri."}
+                        {codes.length ? "No matching codes." : "No codes generated yet."}
                       </td>
                     </tr>
                   )}
@@ -652,9 +622,8 @@ export default function Admin() {
 
           <div className="space-y-5">
             <div className="card p-5">
-              <h2 className="font-display text-lg font-bold text-pine-950">Penggunaan harian</h2>
-              <p className="mt-0.5 text-xs text-pine-900/70">Jumlah PDF diproses per hari</p>
-              <div className="mt-4 space-y-2.5">
+              <h2 className="font-display text-lg font-bold text-pine-950">Daily PDFs</h2>
+              <div className="mt-3.5 space-y-2.5">
                 {stats?.usage.daily.length ? (
                   stats.usage.daily.map((day) => (
                     <div key={day.day} className="flex items-center gap-2.5 text-xs">
@@ -669,13 +638,13 @@ export default function Admin() {
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs text-pine-900/70">Belum ada penggunaan tercatat.</p>
+                  <p className="text-xs text-pine-900/70">No usage yet.</p>
                 )}
               </div>
             </div>
 
             <div className="card p-5">
-              <h2 className="font-display text-lg font-bold text-pine-950">Aktivitas anonim</h2>
+              <h2 className="font-display text-lg font-bold text-pine-950">Events &amp; Recent Jobs</h2>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {stats?.usage.events.length ? (
                   stats.usage.events.map((event) => (
@@ -684,32 +653,25 @@ export default function Admin() {
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-pine-900/70">Belum ada aktivitas.</span>
+                  <span className="text-xs text-pine-900/70">No events.</span>
                 )}
               </div>
-              <h3 className="mt-5 text-xs font-extrabold uppercase tracking-wider text-pine-900/75">
-                Job terbaru
-              </h3>
-              <ul className="mt-2.5 space-y-2">
+              <ul className="mt-4 divide-y divide-pine-900/10 border-t border-pine-900/10 pt-2">
                 {stats?.usage.recent_jobs.length ? (
                   stats.usage.recent_jobs.map((job) => (
-                    <li key={`${job.id}-${job.created_at}`} className="flex items-center justify-between gap-2 text-xs">
+                    <li key={`${job.id}-${job.created_at}`} className="flex items-center justify-between gap-2 py-1.5 text-xs">
                       <span className="font-mono font-semibold text-pine-900">{job.id}</span>
                       <span className="tabular font-semibold text-pine-900/75">{job.paper_count} PDF</span>
                       <span className="tabular text-pine-900/70">{formatDate(job.created_at)}</span>
                     </li>
                   ))
                 ) : (
-                  <li className="text-xs text-pine-900/70">Belum ada job.</li>
+                  <li className="py-2 text-xs text-pine-900/70">No jobs yet.</li>
                 )}
               </ul>
             </div>
           </div>
         </section>
-
-        <p className="mt-8 text-center text-xs text-pine-900/70">
-          Data di halaman ini hanya memuat ID acak tanpa identitas pengguna. UU PDP No. 27/2022 · SaringRiset AI v1.0
-        </p>
       </main>
     </div>
   );

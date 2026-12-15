@@ -5,17 +5,20 @@ interface Props {
   papers: MatrixPaper[];
   jobId?: string;
   generatedAt?: string;
+  processed?: number;
+  requested?: number;
+  processingMs?: number;
   onExport?: (format: "xlsx" | "docx") => void;
   exporting?: "xlsx" | "docx" | null;
   onDeleteData?: () => void;
 }
 
-const ROLE_ACCENT: Record<RoleKey, string> = {
-  BACKGROUND: "border-l-slate-500",
-  OBJECTIVE: "border-l-amber-500",
-  METHODS: "border-l-pine-600",
-  RESULTS: "border-l-emerald-600",
-  CONCLUSIONS: "border-l-teal-700",
+const ROLE_TINT: Record<RoleKey, string> = {
+  BACKGROUND: "bg-slate-50/70 border-slate-300/70",
+  OBJECTIVE: "bg-amber-50/50 border-amber-300/60",
+  METHODS: "bg-pine-50/55 border-pine-300/60",
+  RESULTS: "bg-emerald-50/55 border-emerald-300/60",
+  CONCLUSIONS: "bg-teal-50/50 border-teal-300/60",
 };
 
 function confidenceTone(value: number): { badge: string; bar: string; label: string } {
@@ -23,20 +26,20 @@ function confidenceTone(value: number): { badge: string; bar: string; label: str
     return {
       badge: "border-pine-700/25 bg-pine-50 text-pine-900",
       bar: "bg-pine-600",
-      label: "tinggi",
+      label: "High",
     };
   }
   if (value >= 0.5) {
     return {
       badge: "border-amber-600/30 bg-amber-50 text-amber-950",
       bar: "bg-amber-600",
-      label: "sedang",
+      label: "Mid",
     };
   }
   return {
     badge: "border-slate-400/35 bg-slate-100 text-slate-800",
     bar: "bg-slate-500",
-    label: "rendah",
+    label: "Low",
   };
 }
 
@@ -46,10 +49,10 @@ function ConfidenceBadge({ value }: { value: number }) {
   return (
     <span
       className={`tabular inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold ${tone.badge}`}
-      title={`Keyakinan model ${pct}% (${tone.label}). Verifikasi manual di halaman PDF tetap disarankan.`}
+      title={`Model confidence ${pct}% (${tone.label})`}
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.bar}`} aria-hidden="true" />
-      {pct}% · {tone.label}
+      {pct}%
     </span>
   );
 }
@@ -58,12 +61,12 @@ function LanguageBadge({ language }: { language: string }) {
   const isId = language === "id";
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold ${
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold ${
         isId
           ? "border-amber-600/30 bg-amber-50 text-amber-950"
           : "border-pine-700/20 bg-pine-50 text-pine-900"
       }`}
-      title={isId ? "Terdeteksi Bahasa Indonesia" : "Terdeteksi Bahasa Inggris"}
+      title={isId ? "Bahasa Indonesia" : "English"}
     >
       <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0 opacity-75" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <circle cx="10" cy="10" r="7.25" />
@@ -91,7 +94,7 @@ function EvidenceCard({
     try {
       await navigator.clipboard.writeText(cell.text);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
     }
@@ -101,10 +104,10 @@ function EvidenceCard({
 
   return (
     <blockquote
-      className={`group relative rounded-xl border border-l-[3px] transition-colors ${ROLE_ACCENT[role]} ${
+      className={`group relative rounded-xl border transition-colors ${
         matched
-          ? "border-amber-500/60 bg-amber-50/70"
-          : "border-pine-900/15 bg-paper/80 hover:border-pine-900/25 hover:bg-white"
+          ? "border-amber-500/70 bg-amber-50/80"
+          : `${ROLE_TINT[role]} hover:border-pine-900/25 hover:bg-white`
       } ${compact ? "p-2.5" : "p-3.5"}`}
     >
       <p
@@ -123,7 +126,7 @@ function EvidenceCard({
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <span
           className="tabular inline-flex items-center rounded-md bg-pine-900/[0.08] px-2 py-0.5 font-mono text-[11px] font-bold text-pine-950"
-          title={`Kalimat ditemukan verbatim pada halaman ${cell.page} PDF`}
+          title={`Page ${cell.page}`}
         >
           [Hal. {cell.page}]
         </span>
@@ -133,8 +136,8 @@ function EvidenceCard({
         type="button"
         onClick={copy}
         className="absolute right-1.5 top-1.5 flex h-9 w-9 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-pine-900/70 opacity-85 transition-opacity hover:bg-pine-900/10 hover:text-pine-950 focus:opacity-100 sm:opacity-55 sm:group-hover:opacity-100"
-        aria-label={`Salin kalimat ${role.toLowerCase()} dari halaman ${cell.page}`}
-        title="Salin kalimat verbatim"
+        aria-label={`Copy ${role.toLowerCase()} quote from page ${cell.page}`}
+        title="Copy verbatim"
       >
         {copied ? (
           <svg viewBox="0 0 20 20" className="h-4 w-4 text-pine-700" fill="currentColor" aria-hidden="true">
@@ -148,11 +151,11 @@ function EvidenceCard({
         )}
       </button>
       <span className="sr-only" aria-live="polite">
-        {copied ? "Kalimat disalin" : ""}
+        {copied ? "Copied" : ""}
       </span>
       {copied && (
         <span className="pointer-events-none absolute right-11 top-2.5 rounded-md bg-pine-950 px-2 py-1 text-[11px] font-bold text-white shadow-sm">
-          Tersalin
+          Copied
         </span>
       )}
     </blockquote>
@@ -161,10 +164,11 @@ function EvidenceCard({
 
 function EmptyCell({ filtered }: { filtered: boolean }) {
   return (
-    <div className="rounded-xl border border-dashed border-pine-900/20 bg-paper/40 p-3 text-xs leading-relaxed text-pine-900/70">
-      {filtered
-        ? "Tidak ada kutipan yang cocok dengan filter aktif pada kolom ini."
-        : "Belum ada kalimat yang cukup yakin untuk peran ini, sehingga sel dibiarkan kosong."}
+    <div
+      className="flex min-h-[54px] items-center justify-center rounded-xl border border-dashed border-pine-900/20 bg-paper/40 px-3 py-2 text-xs font-medium text-pine-900/60"
+      title={filtered ? "Hidden by active filter" : "No high-confidence sentence found"}
+    >
+      {filtered ? "Filtered out" : "—"}
     </div>
   );
 }
@@ -172,10 +176,10 @@ function EmptyCell({ filtered }: { filtered: boolean }) {
 function PaperMeta({ paper }: { paper: MatrixPaper }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="pill tabular">{paper.page_count} hlm</span>
-      {paper.sentence_count ? <span className="pill tabular">{paper.sentence_count} kalimat</span> : null}
+      <span className="pill tabular">{paper.page_count}p</span>
+      {paper.sentence_count ? <span className="pill tabular">{paper.sentence_count} sents</span> : null}
       {paper.engine ? (
-        <span className="pill max-w-[190px] truncate" title={paper.engine}>
+        <span className="pill max-w-[175px] truncate font-mono text-[11px]" title={paper.engine}>
           {paper.engine}
         </span>
       ) : null}
@@ -202,10 +206,10 @@ function PaperHeader({ paper }: { paper: MatrixPaper }) {
       <p className="overflow-wrap-anywhere font-display text-[15px] font-bold leading-snug text-pine-950">
         {paper.title || paper.filename}
       </p>
-      <p className="mt-1 overflow-wrap-anywhere text-xs leading-relaxed text-pine-900/75">
-        {paper.authors || "Penulis tidak terdeteksi"} ({paper.year || "tahun —"})
+      <p className="mt-1 overflow-wrap-anywhere text-xs text-pine-900/75">
+        {paper.authors || "Unknown author"} ({paper.year || "—"})
       </p>
-      <p className="mt-1 overflow-wrap-anywhere font-mono text-[11px] text-pine-900/60">
+      <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-pine-900/60">
         {paper.filename}
       </p>
       <div className="mt-2.5">
@@ -218,7 +222,9 @@ function PaperHeader({ paper }: { paper: MatrixPaper }) {
 export default function MatrixTable({
   papers,
   jobId,
-  generatedAt,
+  processed,
+  requested,
+  processingMs,
   onExport,
   exporting = null,
   onDeleteData,
@@ -269,24 +275,25 @@ export default function MatrixTable({
     <section id="matrix" className="scroll-mt-24">
       <div className="card overflow-hidden">
         {/* Matrix Header & Actions */}
-        <div className="border-b border-pine-900/15 bg-white p-4 sm:p-6">
-          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-2xl font-bold tracking-tight text-pine-950 sm:text-3xl">
-                  Literature Matrix
-                </h2>
-                <span className="rounded-full bg-pine-800 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
-                  100% ekstraktif
+        <div className="border-b border-pine-900/15 bg-white p-4 sm:p-5">
+          <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-pine-950">
+                Literature Matrix
+              </h2>
+              <span className="rounded-full bg-pine-800 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
+                Verbatim
+              </span>
+              <span className="pill tabular bg-pine-50 text-pine-900">
+                {processed ?? visibleEntries.length}
+                {requested && requested !== processed ? `/${requested}` : ""} PDF · {totalQuotes} quotes
+                {processingMs ? ` · ${processingMs} ms` : ""}
+              </span>
+              {jobId ? (
+                <span className="pill hidden font-mono text-pine-900/75 xl:inline-flex">
+                  #{jobId.slice(0, 8)}
                 </span>
-                <span className="pill tabular bg-pine-50 text-pine-900">
-                  {visibleEntries.length} paper · {totalQuotes} kutipan
-                </span>
-              </div>
-              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-pine-900/75">
-                Setiap sel berisi kalimat asli dari PDF beserta nomor halaman dan skor keyakinan, tanpa
-                ditulis ulang.
-              </p>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -299,7 +306,7 @@ export default function MatrixTable({
                     disabled={exporting !== null}
                   >
                     <DownloadIcon />
-                    {exporting === "xlsx" ? "Menyiapkan…" : "Ekspor .xlsx"}
+                    {exporting === "xlsx" ? "Exporting…" : ".xlsx"}
                   </button>
                   <button
                     type="button"
@@ -308,7 +315,7 @@ export default function MatrixTable({
                     disabled={exporting !== null}
                   >
                     <DownloadIcon />
-                    {exporting === "docx" ? "Menyiapkan…" : "Ekspor .docx"}
+                    {exporting === "docx" ? "Exporting…" : ".docx"}
                   </button>
                 </>
               )}
@@ -324,11 +331,11 @@ export default function MatrixTable({
             </div>
           </div>
 
-          {/* Research Filter Bar */}
-          <div className="mt-4 flex flex-col gap-3 border-t border-pine-900/10 pt-4 md:flex-row md:items-center md:justify-between">
+          {/* Filter Toolbar */}
+          <div className="mt-4 flex flex-col gap-3 border-t border-pine-900/10 pt-3.5 md:flex-row md:items-center md:justify-between">
             <div className="relative flex-1 md:max-w-md">
               <label htmlFor="matrix-search" className="sr-only">
-                Cari kalimat, judul, atau angka dalam matriks
+                Search quotes, methods, or numbers
               </label>
               <svg
                 viewBox="0 0 20 20"
@@ -347,7 +354,7 @@ export default function MatrixTable({
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari kutipan, metode, atau angka (mis. p < 0.05)…"
+                placeholder="Search quotes, methods, p-value…"
                 className="input min-h-[40px] pl-9 pr-9 text-sm"
               />
               {searchQuery && (
@@ -355,7 +362,7 @@ export default function MatrixTable({
                   type="button"
                   onClick={() => setSearchQuery("")}
                   className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-pine-900/60 hover:bg-pine-900/10 hover:text-pine-950"
-                  aria-label="Bersihkan pencarian"
+                  aria-label="Clear search"
                 >
                   <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
                     <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
@@ -365,10 +372,10 @@ export default function MatrixTable({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-pine-900/15 bg-paper p-0.5" role="group" aria-label="Filter skor keyakinan">
+              <div className="inline-flex rounded-xl border border-pine-900/15 bg-paper p-0.5" role="group" aria-label="Confidence filter">
                 {(
                   [
-                    [0, "Semua"],
+                    [0, "All"],
                     [0.5, "≥50%"],
                     [0.75, "≥75%"],
                   ] as const
@@ -395,24 +402,13 @@ export default function MatrixTable({
                 aria-pressed={compact}
                 className="btn-ghost btn-sm min-h-[36px]"
               >
-                {compact ? "Mode Lega" : "Mode Padat"}
+                {compact ? "Comfort" : "Compact"}
               </button>
-
-              {jobId ? (
-                <span className="pill hidden font-mono text-pine-900/75 xl:inline-flex" title="ID job untuk ekspor ulang">
-                  job {jobId.slice(0, 8)}
-                </span>
-              ) : null}
-              {generatedAt ? (
-                <span className="pill hidden text-pine-900/75 2xl:inline-flex">
-                  {new Date(generatedAt).toLocaleString("id-ID")}
-                </span>
-              ) : null}
             </div>
           </div>
 
           {papers.length > 1 && (
-            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter paper">
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Paper filter">
               <button
                 type="button"
                 onClick={() => setPaperFilter("all")}
@@ -423,7 +419,7 @@ export default function MatrixTable({
                     : "border border-pine-900/15 bg-white text-pine-900/80 hover:border-pine-900/35"
                 }`}
               >
-                Semua ({papers.length})
+                All ({papers.length})
               </button>
               {papers.map((paper, index) => (
                 <button
@@ -445,13 +441,7 @@ export default function MatrixTable({
           )}
         </div>
 
-        {/* Desktop scroll hint */}
-        <div className="hidden items-center justify-between border-b border-pine-900/10 bg-pine-50/70 px-5 py-2 text-xs font-medium text-pine-900/75 lg:flex">
-          <span>Geser tabel ke kanan untuk melihat 9 kolom. Kolom No dan Judul tetap terlihat.</span>
-          <span className="tabular font-mono text-[11px] text-pine-900/70">9 kolom standar Literature Matrix</span>
-        </div>
-
-        {/* Desktop / tablet matrix */}
+        {/* Desktop matrix */}
         <div className="hidden overflow-x-auto scrollbar-thin lg:block">
           <table className="w-full min-w-[1840px] border-collapse text-left align-top">
             <thead>
@@ -470,9 +460,9 @@ export default function MatrixTable({
                 </th>
                 <th
                   scope="col"
-                  className="w-[96px] min-w-[96px] border-r border-white/15 px-3 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em]"
+                  className="w-[92px] min-w-[92px] border-r border-white/15 px-3 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em]"
                 >
-                  Bahasa
+                  Lang
                 </th>
                 {ROLES.map((role) => (
                   <th
@@ -483,8 +473,8 @@ export default function MatrixTable({
                     <span className="block text-xs font-extrabold uppercase tracking-[0.1em]">
                       {role.label}
                     </span>
-                    <span className="mt-0.5 block text-[11px] font-medium normal-case tracking-normal text-white/75">
-                      {role.hint}
+                    <span className="mt-0.5 block text-[11px] font-medium normal-case tracking-normal text-white/70">
+                      {role.key}
                     </span>
                   </th>
                 ))}
@@ -492,7 +482,7 @@ export default function MatrixTable({
                   scope="col"
                   className="w-[120px] min-w-[120px] px-3.5 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em]"
                 >
-                  Page Anchors
+                  Anchors
                 </th>
               </tr>
             </thead>
@@ -519,7 +509,7 @@ export default function MatrixTable({
                       </p>
                     ))}
                   </th>
-                  <td className="w-[96px] min-w-[96px] border-r border-pine-900/15 px-3 py-4 align-top">
+                  <td className="w-[92px] min-w-[92px] border-r border-pine-900/15 px-3 py-4 align-top">
                     <LanguageBadge language={paper.language} />
                   </td>
                   {ROLES.map((role) => {
@@ -561,8 +551,8 @@ export default function MatrixTable({
               ))}
               {!visibleEntries.length && (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-sm text-pine-900/75">
-                    Tidak ada paper yang cocok dengan kata kunci <strong>“{searchQuery}”</strong>.{" "}
+                  <td colSpan={9} className="px-6 py-10 text-center text-sm text-pine-900/75">
+                    No match for <strong>“{searchQuery}”</strong>.{" "}
                     <button
                       type="button"
                       onClick={() => {
@@ -572,7 +562,7 @@ export default function MatrixTable({
                       }}
                       className="ml-1 font-bold text-pine-800 underline underline-offset-2"
                     >
-                      Reset filter
+                      Reset
                     </button>
                   </td>
                 </tr>
@@ -598,17 +588,14 @@ export default function MatrixTable({
                 {paper.title || paper.filename}
               </h3>
               <p className="mt-1 overflow-wrap-anywhere text-xs text-pine-900/75">
-                {paper.authors || "Penulis tidak terdeteksi"} ({paper.year || "tahun —"})
+                {paper.authors || "Unknown author"} ({paper.year || "—"})
               </p>
-              <p className="mt-1 overflow-wrap-anywhere font-mono text-[11px] text-pine-900/60">
-                {paper.filename}
-              </p>
-              <div className="mt-2.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <PaperMeta paper={paper} />
+                <span className="pill tabular bg-pine-50 font-mono text-[11px] text-pine-900">
+                  {pageAnchors(paper)}
+                </span>
               </div>
-              <p className="tabular mt-3 rounded-lg border border-pine-900/10 bg-pine-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-pine-900">
-                Page Anchors: {pageAnchors(paper)}
-              </p>
               <div className="mt-4 space-y-4">
                 {ROLES.map((role) => {
                   const rawCells = paper.roles[role.key] ?? [];
@@ -624,7 +611,7 @@ export default function MatrixTable({
                           {role.label}
                         </h4>
                         <span className="tabular text-xs font-medium text-pine-900/65">
-                          {cells.length} kutipan
+                          {cells.length}
                         </span>
                       </div>
                       <div className="space-y-2">
@@ -650,7 +637,7 @@ export default function MatrixTable({
           ))}
           {!visibleEntries.length && (
             <div className="rounded-2xl border border-pine-900/15 bg-white p-6 text-center text-sm text-pine-900/75">
-              Tidak ada hasil yang cocok dengan filter.{" "}
+              No matches.{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -660,28 +647,26 @@ export default function MatrixTable({
                 }}
                 className="font-bold text-pine-800 underline underline-offset-2"
               >
-                Reset filter
+                Reset
               </button>
             </div>
           )}
         </div>
 
-        {/* Footer legend */}
-        <div className="flex flex-col justify-between gap-3 border-t border-pine-900/15 bg-pine-50/75 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
-          <p className="text-xs leading-relaxed text-pine-900/80">
-            <strong className="font-bold text-pine-950">Cara verifikasi:</strong> buka PDF pada halaman{" "}
-            <span className="font-mono font-bold text-pine-950">[Hal. X]</span>, lalu cocokkan kalimat di
-            dalam tanda kutip. Skor menunjukkan probabilitas model, bukan jaminan kebenaran klaim.
-          </p>
-          <div className="tabular flex shrink-0 flex-wrap items-center gap-3 text-xs font-bold text-pine-900/80">
+        {/* Compact legend */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-pine-900/15 bg-pine-50/75 px-4 py-3 sm:px-5">
+          <span className="font-mono text-xs font-semibold text-pine-900/75">
+            [Hal. X] = exact PDF page anchor
+          </span>
+          <div className="tabular flex flex-wrap items-center gap-3 text-xs font-bold text-pine-900/80">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-pine-600" aria-hidden="true" /> ≥75% tinggi
+              <span className="h-2 w-2 rounded-full bg-pine-600" aria-hidden="true" /> ≥75% High
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" /> 50–74% sedang
+              <span className="h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" /> 50–74% Mid
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-slate-500" aria-hidden="true" /> &lt;50% rendah
+              <span className="h-2 w-2 rounded-full bg-slate-500" aria-hidden="true" /> &lt;50% Low
             </span>
           </div>
         </div>

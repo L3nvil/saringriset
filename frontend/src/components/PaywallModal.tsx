@@ -72,9 +72,9 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
   }
 
   const waMessage =
-    `Halo Admin SaringRiset AI, saya sudah melakukan pembayaran QRIS ` +
+    `Halo Admin SaringRiset AI, saya sudah bayar QRIS ` +
     `${formatIDR(pack.price_idr)} untuk Paket ${pack.credits} PDF. ` +
-    `Mohon kirimkan kode aksesnya. Terima kasih.`;
+    `Mohon kirimkan kode aksesnya.`;
 
   return (
     <div
@@ -94,26 +94,21 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
         className="animate-modal-in relative z-10 max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-pine-900/15 bg-paper shadow-lift focus:outline-none sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl"
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-pine-900/15 bg-paper/95 px-5 py-4 backdrop-blur">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-pine-700">
-                Tambah Kuota PDF
-              </p>
-              {balance ? (
-                <span className="pill tabular bg-pine-50 text-pine-900">
-                  Sisa {balance.total_remaining} PDF
-                </span>
-              ) : null}
-            </div>
-            <h2 id="paywall-title" className="mt-0.5 font-display text-xl font-bold text-pine-950 sm:text-2xl">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="paywall-title" className="font-display text-xl font-bold text-pine-950 sm:text-2xl">
               Paket {pack.credits} PDF · {formatIDR(pack.price_idr)}
             </h2>
+            {balance ? (
+              <span className="pill tabular bg-pine-50 text-pine-900">
+                {balance.total_remaining} PDF tersisa
+              </span>
+            ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-pine-900/70 transition-colors hover:bg-pine-900/10 hover:text-pine-950"
-            aria-label="Tutup jendela paket"
+            aria-label="Close"
           >
             <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">
               <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
@@ -128,69 +123,59 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.7 7.7a1 1 0 0 0-1.4-1.4L11 12.6l-2.3-2.3a1 1 0 0 0-1.4 1.4l3 3a1 1 0 0 0 1.4 0l5-5Z" />
               </svg>
             </div>
-            <h3 className="mt-4 font-display text-2xl font-bold text-pine-950">Kredit berhasil ditambahkan</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-pine-900/75">
-              {success.message || `Paket ${pack.credits} PDF sudah aktif.`} Sisa kuota Anda sekarang{" "}
-              <strong className="tabular font-bold text-pine-950">{success.balance.total_remaining} PDF</strong>.
+            <h3 className="mt-4 font-display text-2xl font-bold text-pine-950">
+              +{pack.credits} PDF Aktif
+            </h3>
+            <p className="mt-1.5 text-sm text-pine-900/75">
+              Total kuota: <strong className="tabular font-bold text-pine-950">{success.balance.total_remaining} PDF</strong>
             </p>
             <button type="button" onClick={onClose} className="btn-primary mt-6 w-full sm:w-auto">
-              Tutup &amp; lanjutkan analisis
+              Lanjut Analisis
             </button>
           </div>
         ) : (
-          <div className="grid gap-0 md:grid-cols-[276px_1fr]">
+          <div className="grid gap-0 md:grid-cols-[260px_1fr]">
             <div className="border-b border-pine-900/15 bg-white p-5 md:border-b-0 md:border-r">
-              <div className="rounded-2xl border border-pine-900/15 bg-paper p-3">
+              <div className="rounded-2xl border border-pine-900/15 bg-paper p-2.5">
                 {qrFailed ? (
                   <div className="flex aspect-square flex-col items-center justify-center rounded-xl border border-dashed border-pine-900/25 bg-pine-50 p-4 text-center">
                     <span className="font-display text-3xl font-bold text-pine-900">QRIS</span>
-                    <p className="mt-2 text-xs leading-relaxed text-pine-900/75">
-                      Gambar QRIS belum tersedia. Hubungi admin melalui WhatsApp untuk pembayaran.
-                    </p>
+                    <p className="mt-2 text-xs text-pine-900/75">Hubungi WhatsApp admin</p>
                   </div>
                 ) : (
                   <img
                     src={pack.qris_image_url || "/qris-placeholder.svg"}
-                    alt={`QRIS pembayaran Paket ${pack.credits} PDF seharga ${formatIDR(pack.price_idr)}`}
-                    width={240}
-                    height={240}
+                    alt={`QRIS ${formatIDR(pack.price_idr)}`}
+                    width={220}
+                    height={220}
                     className="aspect-square w-full rounded-xl bg-white object-contain"
                     onError={() => setQrFailed(true)}
                   />
                 )}
               </div>
-              <div className="mt-4 flex items-end justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-pine-900/70">
-                    Paket {pack.credits} PDF
-                  </p>
-                  <p className="tabular font-display text-2xl font-bold text-pine-950">
-                    {formatIDR(pack.price_idr)}
-                  </p>
-                </div>
-                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
-                  sekali bayar
+              <div className="mt-3.5 flex items-baseline justify-between gap-2">
+                <p className="tabular font-display text-2xl font-bold text-pine-950">
+                  {formatIDR(pack.price_idr)}
+                </p>
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                  {pack.credits} PDF · sekali bayar
                 </span>
               </div>
-              <p className="prose-note mt-3">
-                Scan dengan aplikasi bank atau e-wallet QRIS apa pun. Bayar sesuai nominal agar
-                verifikasi lebih cepat.
-              </p>
             </div>
 
             <div className="p-5 sm:p-6">
-              <ol className="space-y-3">
+              {/* Compact 3-step indicator (flat, no nested cards) */}
+              <ol className="flex items-center justify-between gap-2 border-b border-pine-900/10 pb-4 text-xs font-bold text-pine-950">
                 {[
-                  "Scan QRIS dan bayar sesuai nominal paket.",
-                  "Kirim bukti pembayaran ke WhatsApp admin.",
-                  `Terima kode akses ${pack.credits} kredit (format SR-XXXX-XXXX).`,
-                  "Masukkan kode di bawah untuk langsung menambah kuota.",
-                ].map((step, index) => (
-                  <li key={step} className="flex items-start gap-3">
-                    <span className="tabular flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pine-800 text-xs font-extrabold text-white">
-                      {index + 1}
+                  ["1", "Scan QRIS"],
+                  ["2", "Bukti via WA"],
+                  ["3", "Redeem Code"],
+                ].map(([num, label]) => (
+                  <li key={num} className="flex items-center gap-1.5">
+                    <span className="tabular flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pine-800 text-[11px] font-extrabold text-white">
+                      {num}
                     </span>
-                    <span className="pt-0.5 text-sm leading-relaxed text-pine-900/85">{step}</span>
+                    <span>{label}</span>
                   </li>
                 ))}
               </ol>
@@ -199,27 +184,22 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 href={whatsappLink(pack.wa_number, waMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-accent mt-5 w-full"
+                className="btn-accent mt-4 w-full"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true">
                   <path d="M12.04 2a9.9 9.9 0 0 0-8.4 15.15L2 22l4.98-1.6A9.9 9.9 0 1 0 12.04 2Zm0 1.8a8.1 8.1 0 1 1-4.12 15.06l-.3-.18-2.95.95.96-2.87-.2-.3A8.1 8.1 0 0 1 12.04 3.8Zm-3.6 4.1c-.18 0-.47.07-.72.34-.25.27-.95.93-.95 2.27 0 1.34.97 2.63 1.1 2.81.14.18 1.87 2.98 4.6 4.06 2.27.9 2.73.72 3.22.67.5-.05 1.6-.65 1.82-1.28.22-.63.22-1.17.16-1.28-.07-.11-.25-.18-.52-.31-.27-.14-1.6-.79-1.85-.88-.25-.09-.43-.14-.61.13-.18.27-.7.88-.86 1.06-.16.18-.31.2-.58.07-.27-.14-1.14-.42-2.17-1.34-.8-.72-1.34-1.6-1.5-1.87-.16-.27-.02-.42.12-.55.12-.12.27-.31.4-.47.14-.16.18-.27.27-.45.09-.18.05-.34-.02-.47-.07-.14-.61-1.47-.84-2.01-.22-.53-.44-.46-.61-.47h-.45Z" />
                 </svg>
-                Konfirmasi via WhatsApp
+                Konfirmasi WhatsApp
               </a>
 
-              <div className="my-5 flex items-center gap-3" aria-hidden="true">
-                <span className="h-px flex-1 bg-pine-900/15" />
-                <span className="text-xs font-bold uppercase tracking-[0.12em] text-pine-900/65">
-                  sudah punya kode
-                </span>
-                <span className="h-px flex-1 bg-pine-900/15" />
-              </div>
-
-              <form onSubmit={submit} className="space-y-3">
+              <form onSubmit={submit} className="mt-5 space-y-3 border-t border-pine-900/15 pt-4">
                 <div>
-                  <label htmlFor="access-code" className="label">
-                    Kode akses
-                  </label>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label htmlFor="access-code" className="label mb-0">
+                      Access Code
+                    </label>
+                    <span className="text-xs text-pine-900/65">Single-use · no expiry</span>
+                  </div>
                   <input
                     id="access-code"
                     name="access-code"
@@ -232,14 +212,10 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                     value={code}
                     onChange={(event) => setCode(formatAccessCodeInput(event.target.value))}
                     disabled={loading}
-                    aria-describedby="access-code-help"
                   />
-                  <p id="access-code-help" className="prose-note mt-1.5">
-                    Kode hanya dapat dipakai satu kali. Kredit tidak kedaluwarsa.
-                  </p>
                 </div>
                 {error && (
-                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-900">
+                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-900">
                     {error}
                   </p>
                 )}
@@ -248,17 +224,16 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                   className="btn-primary w-full"
                   disabled={loading || code.replace(/-/g, "").length < 6}
                 >
-                  {loading ? "Menukar kode…" : `Tukar kode & aktifkan ${pack.credits} kredit`}
+                  {loading ? "Validating…" : `Redeem +${pack.credits} PDF`}
                 </button>
               </form>
             </div>
           </div>
         )}
 
-        <div className="border-t border-pine-900/15 bg-white/80 px-5 py-3 text-center">
-          <p className="text-xs leading-relaxed text-pine-900/70">
-            Pembayaran diproses di luar aplikasi lewat QRIS dan verifikasi manual admin. Aplikasi tidak
-            menyimpan data kartu atau bukti transfer. Data sesi Anda diproses sesuai UU PDP No. 27/2022.
+        <div className="border-t border-pine-900/15 bg-white/80 px-5 py-2.5 text-center">
+          <p className="text-xs text-pine-900/70">
+            Manual QRIS verification via WhatsApp · UU PDP No. 27/2022
           </p>
         </div>
       </div>

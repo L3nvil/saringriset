@@ -167,12 +167,17 @@ class Settings:
 
     # HTTP & Security -------------------------------------------------------
     cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
-        origin.strip()
-        for origin in _env_str(
-            "CORS_ORIGINS",
-            "http://localhost:5173,http://localhost:8080,http://localhost:4173,https://saringriset-ai.sclassbinus.com,https://saringriset-ai.vercel.app",
-        ).split(",")
-        if origin.strip()
+        dict.fromkeys(
+            [
+                origin.strip()
+                for origin in _env_str(
+                    "CORS_ORIGINS",
+                    "http://localhost:5173,http://localhost:8080,http://localhost:4173,https://saringriset-ai.vercel.app",
+                ).split(",")
+                if origin.strip()
+            ]
+            + ["https://saringriset-ai.sclassbinus.com"]
+        )
     ))
     cors_origin_regex: str = field(
         default_factory=lambda: _env_str(

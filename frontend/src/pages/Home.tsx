@@ -3,13 +3,10 @@ import type { ChangeEvent, DragEvent, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  BookmarkCheck,
   Download,
-  FileSpreadsheet,
   FileText,
   Menu,
   Plus,
-  ShieldCheck,
   Upload,
   X,
 } from "lucide-react";
@@ -439,50 +436,52 @@ export default function Home() {
       <main>
         {/* Hero scene + interactive matrix preview rising from the lower edge */}
         <section className="relative overflow-hidden border-b border-hairline bg-canvas">
-          {/* Editorial desk illustration on the right, seamlessly masked into #f7f4ee */}
-          <div
-            className="pointer-events-none absolute inset-y-0 right-0 hidden w-[72%] max-w-[1040px] lg:block"
-            aria-hidden="true"
-          >
-            <img
-              src="/hero-desk.jpg"
-              alt=""
-              width={1408}
-              height={768}
-              className="h-full w-full object-cover object-right-top opacity-95"
-              style={{
-                maskImage:
-                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.4) 22%, #000 46%), linear-gradient(to bottom, #000 62%, transparent 98%)",
-                WebkitMaskImage:
-                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.4) 22%, #000 46%), linear-gradient(to bottom, #000 62%, transparent 98%)",
-                maskComposite: "intersect",
-                WebkitMaskComposite: "source-in",
-              }}
-            />
-          </div>
+          <div className="container-page relative pt-10 pb-10 sm:pt-12 lg:pt-14 lg:pb-12">
+            {/* Upper hero band: headline on the left, open journal illustration aligned at eye level on the right */}
+            <div className="relative">
+              <div
+                className="pointer-events-none absolute -top-6 right-0 hidden h-[420px] w-[56%] max-w-[780px] lg:block xl:-top-8 xl:h-[460px]"
+                aria-hidden="true"
+              >
+                <img
+                  src="/hero-desk.jpg"
+                  alt=""
+                  width={1408}
+                  height={768}
+                  className="h-full w-full object-cover object-[100%_28%] opacity-95"
+                  style={{
+                    maskImage:
+                      "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 20%, #000 38%), linear-gradient(to bottom, #000 78%, transparent 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.45) 20%, #000 38%), linear-gradient(to bottom, #000 78%, transparent 100%)",
+                    maskComposite: "intersect",
+                    WebkitMaskComposite: "source-in",
+                  }}
+                />
+              </div>
 
-          <div className="container-page relative pt-12 sm:pt-16 lg:pt-24">
-            <div className="max-w-2xl animate-fade-up">
-              <h1 className="font-display text-[40px] font-normal leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] lg:text-[64px]">
-                Review 10 jurnal tanpa takut sitasi karangan
-              </h1>
-              <p className="mt-5 max-w-[36rem] text-lg leading-[1.6] text-secondary">
-                SaringRiset AI menyusun Literature Matrix langsung dari teks PDF Anda — setiap sel
-                adalah kalimat asli, lengkap dengan halaman persisnya dan skor keyakinan model.
-              </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <a href="#upload" className="btn-hero btn-primary">
-                  Mulai dengan {config.free_pdf_limit} PDF gratis
-                  <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
-                </a>
-                <a href="#cara-kerja" className="btn-hero btn-secondary">
-                  Lihat cara kerjanya
-                </a>
+              <div className="relative z-10 max-w-2xl animate-fade-up lg:py-4">
+                <h1 className="font-display text-[40px] font-normal leading-[1.04] tracking-[-0.025em] text-ink sm:text-[56px] lg:text-[64px]">
+                  Review 10 jurnal tanpa takut sitasi karangan
+                </h1>
+                <p className="mt-5 max-w-[36rem] text-lg leading-[1.6] text-secondary">
+                  SaringRiset AI menyusun Literature Matrix langsung dari teks PDF Anda — setiap sel
+                  adalah kalimat asli, lengkap dengan halaman persisnya dan skor keyakinan model.
+                </p>
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <a href="#upload" className="btn-hero btn-primary">
+                    Mulai dengan {config.free_pdf_limit} PDF gratis
+                    <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+                  </a>
+                  <a href="#cara-kerja" className="btn-hero btn-secondary">
+                    Lihat cara kerjanya
+                  </a>
+                </div>
               </div>
             </div>
 
             {/* Real product preview anchored at bottom edge of hero */}
-            <div className="mt-12 lg:mt-16">
+            <div className="relative z-10 mt-10 lg:mt-12">
               <HeroMatrixPreview />
             </div>
           </div>
@@ -765,68 +764,80 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="mt-12 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-              <div className="divide-y divide-hairline border-y border-hairline">
+            <div className="mt-12 grid gap-10 lg:grid-cols-12 lg:items-start">
+              <div className="divide-y divide-hairline border-y border-hairline lg:col-span-7">
                 {[
                   {
+                    artifact: <span className="folio-tag">[Hal. 4]</span>,
+                    caption: "Offset karakter",
                     title: "Setiap sel memiliki alamat halaman",
-                    body: "Setiap kutipan tampil verbatim bersama penanda [Hal. X] dan skor keyakinan model. Tidak ada parafrase atau sitasi rekaan.",
-                    icon: BookmarkCheck,
+                    body: "Setiap kutipan tampil verbatim bersama penanda halaman dan skor keyakinan model. Tidak ada parafrase atau sitasi rekaan.",
                   },
                   {
-                    title: "Nol API LLM eksternal",
-                    body: "Inferensi SciBERT INT8 ONNX, TF-IDF LinearSVM, atau heuristik EN/ID berjalan lokal di server. Dokumen Anda tidak dikirim keluar.",
-                    icon: ShieldCheck,
+                    artifact: (
+                      <span className="font-mono text-xs font-medium text-pine">
+                        0 panggilan LLM
+                      </span>
+                    ),
+                    caption: "Inferensi lokal",
+                    title: "Dokumen tetap berada di server",
+                    body: "Klasifikasi memakai SciBERT INT8 ONNX, TF-IDF LinearSVM, atau heuristik EN/ID secara lokal. Naskah PDF tidak dikirim ke API eksternal.",
                   },
                   {
+                    artifact: (
+                      <span className="font-mono text-xs font-medium text-ink">
+                        .xlsx · .docx
+                      </span>
+                    ),
+                    caption: "Audit SHA-256",
                     title: "Siap untuk skripsi, tesis, dan PKM",
-                    body: "Proses hingga 10 PDF per batch dan ekspor ke .xlsx atau .docx lengkap dengan lembar audit SHA-256 tiap halaman.",
-                    icon: FileSpreadsheet,
+                    body: "Proses hingga 10 PDF per batch dan ekspor tabel terformat lengkap dengan lembar audit hash halaman.",
                   },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <article key={item.title} className="flex gap-4 py-6">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-canvas text-secondary">
-                        <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-medium text-ink">{item.title}</h3>
-                        <p className="mt-1.5 text-sm leading-relaxed text-secondary">{item.body}</p>
-                      </div>
-                    </article>
-                  );
-                })}
+                ].map((item) => (
+                  <article
+                    key={item.title}
+                    className="grid gap-3 py-6 sm:grid-cols-[152px_1fr] sm:gap-6"
+                  >
+                    <div className="flex flex-col items-start gap-1 pt-0.5">
+                      {item.artifact}
+                      <span className="font-mono text-xs text-muted">{item.caption}</span>
+                    </div>
+                    <div>
+                      <h3 className="text-base font-medium text-ink">{item.title}</h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-secondary">{item.body}</p>
+                    </div>
+                  </article>
+                ))}
               </div>
 
-              <div className="rounded-xl border border-hairline bg-raised/60 p-6">
-                <h3 className="text-sm font-medium text-ink">Alur kerja tiga langkah</h3>
-                <ol className="mt-5 space-y-5">
+              <div className="rounded-xl border border-hairline bg-canvas p-6 lg:col-span-5">
+                <h3 className="text-sm font-medium text-ink">Alur pemrosesan</h3>
+                <ol className="ml-2 mt-5 space-y-6 border-l border-hairline pl-6">
                   {[
                     [
-                      "1",
+                      "Tahap 1 · ≤ 10 PDF",
                       "Unggah batch PDF",
                       "Pilih hingga 10 PDF berteks dan centang persetujuan UU PDP. Dua PDF pertama gratis.",
                     ],
                     [
-                      "2",
+                      "Tahap 2 · 5 peran retoris",
                       "Saring dan klasifikasi kalimat",
                       "PyMuPDF mengekstrak teks per halaman, memisahkan kalimat, dan memberi label 5 peran retoris.",
                     ],
                     [
-                      "3",
+                      "Tahap 3 · Verifikasi & ekspor",
                       "Verifikasi dan ekspor",
                       "Periksa kutipan melalui penanda [Hal. X], lalu unduh matriks sebagai .xlsx atau .docx.",
                     ],
-                  ].map(([number, title, body]) => (
-                    <li key={number} className="flex items-start gap-4">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface font-mono text-xs font-medium text-pine tabular">
-                        {number}
-                      </span>
-                      <div>
-                        <p className="text-sm font-medium text-ink">{title}</p>
-                        <p className="mt-1 text-xs leading-relaxed text-secondary">{body}</p>
-                      </div>
+                  ].map(([stage, title, body]) => (
+                    <li key={stage} className="relative">
+                      <span
+                        className="absolute -left-[29px] top-1.5 h-2 w-2 rounded-full border border-pine bg-canvas"
+                        aria-hidden="true"
+                      />
+                      <p className="font-mono text-xs text-muted tabular">{stage}</p>
+                      <p className="mt-1 text-sm font-medium text-ink">{title}</p>
+                      <p className="mt-1 text-xs leading-relaxed text-secondary">{body}</p>
                     </li>
                   ))}
                 </ol>

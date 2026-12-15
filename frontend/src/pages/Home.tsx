@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent, FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { ArrowRight, FileText, Menu, Plus, Upload, X } from "lucide-react";
+import BrandMark from "../components/BrandMark";
+import HeroMatrixPreview from "../components/HeroMatrixPreview";
 import MatrixTable from "../components/MatrixTable";
 import PaywallModal from "../components/PaywallModal";
 import PrivacyModal from "../components/PrivacyModal";
@@ -37,57 +40,6 @@ const DEFAULT_CONFIG: PublicConfig = {
   max_batch_files: 10,
 };
 
-const PREVIEW_SAMPLES = {
-  id: {
-    title: "Evaluasi Problem-Based Learning pada Mahasiswa Keperawatan",
-    meta: "Pratiwi & Santoso (2024) · 9p · ID",
-    cells: [
-      {
-        role: "OBJECTIVE",
-        quote: "Penelitian ini bertujuan menganalisis pengaruh problem-based learning terhadap kemampuan berpikir kritis mahasiswa tingkat akhir.",
-        page: 1,
-        conf: 93,
-      },
-      {
-        role: "METHODS",
-        quote: "Desain kuasi-eksperimen pretest-posttest diterapkan pada 124 responden dengan uji Wilcoxon signed-rank.",
-        page: 3,
-        conf: 91,
-      },
-      {
-        role: "RESULTS",
-        quote: "Skor berpikir kritis kelompok intervensi meningkat signifikan sebesar 18,4% (p < 0,001) dibanding kontrol.",
-        page: 5,
-        conf: 95,
-      },
-    ],
-  },
-  en: {
-    title: "Structured Triage for Multi-Center Randomized Clinical Reviews",
-    meta: "Chen, Patel & Kim (2024) · 12p · EN",
-    cells: [
-      {
-        role: "OBJECTIVE",
-        quote: "We evaluated whether extractive sentence classification reduces manual screening time without altering citation fidelity.",
-        page: 1,
-        conf: 92,
-      },
-      {
-        role: "METHODS",
-        quote: "A blind crossover audit across 180 PubMed RCT articles compared verbatim extraction against standard dual review.",
-        page: 3,
-        conf: 90,
-      },
-      {
-        role: "RESULTS",
-        quote: "Extractive triage achieved 93.25% accuracy (macro-F1 88.38%) and cut screening time by 41% (p < 0.001).",
-        page: 6,
-        conf: 96,
-      },
-    ],
-  },
-} as const;
-
 const BENCHMARK_DATA = {
   pubmed: {
     meta: "30,135 test sentences · doc-disjoint · ≥85% met",
@@ -116,111 +68,6 @@ function preloadAdmin() {
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function Logo() {
-  return (
-    <span className="flex items-center gap-2.5">
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-pine-900 text-white shadow-sm">
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-          <path
-            d="M6 3.75h8.25L18 7.5v12.75H6V3.75Z"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M14 3.75V7.5h4M9 11h6M9 14h6M9 17h3.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-        </svg>
-        <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-paper bg-amber-500" />
-      </span>
-      <span className="min-w-0 leading-none">
-        <span className="block whitespace-nowrap font-display text-base font-bold tracking-tight text-pine-950 sm:text-lg">
-          SaringRiset<span className="text-pine-600"> AI</span>
-        </span>
-      </span>
-    </span>
-  );
-}
-
-function OutputPreview() {
-  const [sampleLang, setSampleLang] = useState<"id" | "en">("id");
-  const sample = PREVIEW_SAMPLES[sampleLang];
-
-  return (
-    <div className="card overflow-hidden border-pine-900/15">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-pine-950 px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-          <span className="text-xs font-bold text-white/90">Output Preview</span>
-        </div>
-        <div className="inline-flex rounded-lg bg-white/10 p-0.5" role="group" aria-label="Sample language">
-          {(
-            [
-              ["id", "ID · SINTA"],
-              ["en", "EN · PubMed"],
-            ] as const
-          ).map(([lang, label]) => (
-            <button
-              key={lang}
-              type="button"
-              onClick={() => setSampleLang(lang)}
-              aria-pressed={sampleLang === lang}
-              className={`min-h-[30px] cursor-pointer rounded-md px-2.5 text-xs font-bold transition-colors ${
-                sampleLang === lang
-                  ? "bg-white text-pine-950 shadow-sm"
-                  : "text-white/80 hover:text-white"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-b border-pine-900/10 bg-paper/70 px-4 py-3">
-        <p className="font-display text-sm font-bold leading-snug text-pine-950">{sample.title}</p>
-        <p className="mt-0.5 text-xs text-pine-900/70">{sample.meta}</p>
-      </div>
-
-      <div className="divide-y divide-pine-900/10 bg-white">
-        {sample.cells.map((cell) => (
-          <div key={cell.role} className="px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-bold tracking-wider text-pine-800">
-                {cell.role}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className="tabular rounded bg-pine-950 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
-                  [Hal. {cell.page}]
-                </span>
-                <span className="tabular rounded-full border border-pine-700/25 bg-pine-50 px-2 py-0.5 text-[11px] font-bold text-pine-900">
-                  {cell.conf}%
-                </span>
-              </div>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-ink">“{cell.quote}”</p>
-          </div>
-        ))}
-        <div className="flex items-center justify-between gap-3 bg-paper/50 px-4 py-2.5 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold tracking-wider text-pine-900/60">
-              CONCLUSIONS
-            </span>
-            <span className="text-pine-900/60">—</span>
-          </div>
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-pine-900">
-            <span className="rounded bg-pine-900/10 px-2 py-0.5">.xlsx</span>
-            <span className="rounded bg-pine-900/10 px-2 py-0.5">.docx</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export default function Home() {
@@ -436,7 +283,12 @@ export default function Home() {
     setResult(null);
     setFiles([]);
     setError("");
-    setBalance({ free_remaining: 0, free_limit: config.free_pdf_limit, paid_credits: 0, total_remaining: 0 });
+    setBalance({
+      free_remaining: 0,
+      free_limit: config.free_pdf_limit,
+      paid_credits: 0,
+      total_remaining: 0,
+    });
     void refreshCredits();
     showToast("Session data deleted");
   }, [config.free_pdf_limit, refreshCredits, showToast]);
@@ -446,35 +298,40 @@ export default function Home() {
   const activeBenchmark = BENCHMARK_DATA[benchmarkTab];
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <a
         href="#upload"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-pine-950 focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lift"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-pine focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-surface focus:shadow-modal"
       >
         Skip to upload
       </a>
 
-      <header className="sticky top-0 z-40 border-b border-pine-900/15 bg-paper/90 backdrop-blur-md">
+      {/* Quiet archival header */}
+      <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/95 backdrop-blur-sm">
         <div className="container-page flex h-16 items-center justify-between gap-3">
-          <Link to="/" aria-label="SaringRiset AI">
-            <Logo />
+          <Link to="/" aria-label="SaringRiset AI" className="shrink-0">
+            <BrandMark />
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm font-semibold text-pine-900/80 md:flex" aria-label="Main navigation">
-            <a href="#upload" className="transition-colors hover:text-pine-950">
+          <nav className="hidden items-center gap-6 text-sm text-secondary md:flex" aria-label="Main navigation">
+            <a href="#upload" className="transition-colors duration-150 ease-archival hover:text-ink">
               Upload
             </a>
-            <a href="#benchmark" className="transition-colors hover:text-pine-950">
+            <a href="#benchmark" className="transition-colors duration-150 ease-archival hover:text-ink">
               Benchmark
             </a>
-            <button type="button" onClick={openPrivacy} className="cursor-pointer transition-colors hover:text-pine-950">
+            <button
+              type="button"
+              onClick={openPrivacy}
+              className="cursor-pointer transition-colors duration-150 ease-archival hover:text-ink"
+            >
               Privasi
             </button>
             <Link
               to="/admin"
               onMouseEnter={preloadAdmin}
               onFocus={preloadAdmin}
-              className="transition-colors hover:text-pine-950"
+              className="transition-colors duration-150 ease-archival hover:text-ink"
             >
               Admin
             </Link>
@@ -484,31 +341,29 @@ export default function Home() {
             <button
               type="button"
               onClick={openPaywall}
-              className="group tabular inline-flex min-h-[40px] min-w-[84px] shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-pine-900/15 bg-white px-3 py-2 text-xs font-bold text-pine-950 shadow-sm transition-[border-color,background-color,transform] duration-150 hover:border-pine-900/35 active:scale-[0.97] sm:min-w-[108px] sm:gap-2 sm:px-3.5"
+              className="tabular inline-flex h-9 min-w-[88px] shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-surface px-3 font-mono text-xs text-ink transition-[border-color,background-color,transform] duration-150 ease-archival hover:border-hairline-strong hover:bg-raised active:scale-[0.97] sm:min-w-[112px]"
               title="PDF quota · click to top up"
             >
               <span
-                className={`h-2 w-2 shrink-0 rounded-full ${remaining === 0 ? "bg-amber-500" : "bg-pine-600"}`}
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${remaining === 0 ? "bg-caution" : "bg-positive"}`}
                 aria-hidden="true"
               />
               {remaining === undefined ? (
-                <span className="inline-block h-3 w-10 rounded bg-pine-900/10" aria-label="Loading quota" />
+                <span className="inline-block h-3 w-10 rounded bg-raised" aria-label="Loading quota" />
               ) : (
                 <span>
                   {remaining} PDF<span className="hidden sm:inline"> left</span>
                 </span>
               )}
               {balance && balance.paid_credits > 0 ? (
-                <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-950">
-                  +{balance.paid_credits}
-                </span>
+                <span className="text-pine">+{balance.paid_credits}</span>
               ) : null}
             </button>
 
             <button
               type="button"
-              onClick={() => setPrivacyOpen(true)}
-              className="btn-ghost btn-sm hidden sm:inline-flex"
+              onClick={openPrivacy}
+              className="btn-secondary btn-nav hidden sm:inline-flex"
             >
               Privasi &amp; Hapus
             </button>
@@ -519,16 +374,12 @@ export default function Home() {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav"
               aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-pine-900/15 bg-white text-pine-950 md:hidden"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-surface text-ink md:hidden"
             >
               {mobileMenuOpen ? (
-                <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">
-                  <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-                </svg>
+                <X size={18} strokeWidth={1.5} aria-hidden="true" />
               ) : (
-                <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M3.5 6h13M3.5 10h13M3.5 14h13" strokeLinecap="round" />
-                </svg>
+                <Menu size={18} strokeWidth={1.5} aria-hidden="true" />
               )}
             </button>
           </div>
@@ -538,20 +389,20 @@ export default function Home() {
           <nav
             id="mobile-nav"
             aria-label="Mobile navigation"
-            className="border-t border-pine-900/10 bg-paper px-4 pb-4 pt-2 md:hidden"
+            className="border-t border-hairline bg-surface px-4 pb-4 pt-2 md:hidden"
           >
-            <div className="grid gap-1">
+            <div className="grid gap-1 text-sm">
               <a
                 href="#upload"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-bold text-pine-950 hover:bg-pine-50"
+                className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
                 Upload PDF
               </a>
               <a
                 href="#benchmark"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-bold text-pine-950 hover:bg-pine-50"
+                className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
                 Benchmark
               </a>
@@ -561,14 +412,14 @@ export default function Home() {
                   setMobileMenuOpen(false);
                   setPrivacyOpen(true);
                 }}
-                className="flex min-h-[44px] cursor-pointer items-center rounded-xl px-3 text-left text-sm font-bold text-pine-950 hover:bg-pine-50"
+                className="flex min-h-[44px] cursor-pointer items-center rounded-lg px-3 text-left font-medium text-ink hover:bg-raised"
               >
                 Privasi &amp; Hapus Data
               </button>
               <Link
                 to="/admin"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-bold text-pine-950 hover:bg-pine-50"
+                className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
                 Admin
               </Link>
@@ -578,13 +429,13 @@ export default function Home() {
       </header>
 
       {backendIssue && (
-        <div className="border-b border-amber-600/25 bg-amber-50">
-          <div className="container-page flex flex-wrap items-center justify-center gap-3 py-2 text-xs font-semibold text-amber-950">
+        <div className="border-b border-caution/20 bg-caution-soft">
+          <div className="container-page flex flex-wrap items-center justify-center gap-3 py-2 text-xs font-medium text-caution">
             <span>API offline.</span>
             <button
               type="button"
               onClick={() => void refreshCredits()}
-              className="rounded-lg border border-amber-700/30 bg-white px-2.5 py-1 text-xs font-bold text-amber-950 hover:bg-amber-100"
+              className="rounded-md border border-caution/30 bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-raised"
             >
               Retry
             </button>
@@ -593,30 +444,50 @@ export default function Home() {
       )}
 
       <main className="flex-1">
-        {/* Operate-first Workspace */}
+        {/* Operate-first Archival Workspace */}
         <section id="upload" className="relative scroll-mt-20 overflow-hidden">
-          <div className="pointer-events-none absolute inset-0 bg-grid-paper bg-[size:36px_36px] opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
+          {/* Subtle archival journal illustration blended into warm canvas */}
+          <div
+            className="pointer-events-none absolute -top-6 right-0 hidden h-[360px] w-[48%] max-w-[620px] overflow-hidden lg:block"
+            aria-hidden="true"
+            style={{
+              maskImage:
+                "linear-gradient(to right, transparent 0%, #000 22%), linear-gradient(to bottom, #000 78%, transparent 100%)",
+              WebkitMaskImage:
+                "linear-gradient(to right, transparent 0%, #000 22%), linear-gradient(to bottom, #000 78%, transparent 100%)",
+              maskComposite: "intersect",
+              WebkitMaskComposite: "source-in",
+            }}
+          >
+            <img
+              src="/hero-desk.jpg"
+              alt=""
+              width={1408}
+              height={768}
+              className="absolute -right-[4%] -top-[88px] w-[195%] max-w-none select-none opacity-35 mix-blend-multiply"
+            />
+          </div>
+
           <div
             className={`container-page relative py-8 sm:py-12 ${
-              result ? "max-w-4xl" : "grid items-start gap-8 lg:grid-cols-[1.08fr_0.92fr] lg:gap-10 lg:py-14"
+              result ? "max-w-4xl" : "grid items-start gap-8 lg:grid-cols-[1.06fr_0.94fr] lg:gap-10 lg:py-12"
             }`}
           >
-            <div>
-              <h1 className="font-display text-3xl font-bold leading-[1.08] tracking-tight text-pine-950 sm:text-5xl">
+            <div className="relative z-10">
+              <h1 className="font-display text-3xl font-normal leading-[1.06] tracking-[-0.025em] text-ink sm:text-5xl">
                 Literature Matrix dari PDF,{" "}
-                <span className="relative inline-block">
-                  <span className="relative z-10">100% verbatim.</span>
-                  <span
-                    className="absolute inset-x-0 bottom-1 z-0 h-2.5 -rotate-1 bg-amber-400/70"
-                    aria-hidden="true"
-                  />
+                <span className="underline decoration-pine/35 decoration-2 underline-offset-4">
+                  100% verbatim.
                 </span>
               </h1>
-              <p className="mt-3 text-sm font-medium text-pine-900/75 sm:text-base">
-                Zero LLM · EN &amp; ID · <span className="font-mono font-bold text-pine-950">[Hal. X]</span> page anchors · export <span className="font-mono text-xs font-bold">.xlsx</span> / <span className="font-mono text-xs font-bold">.docx</span>
+              <p className="mt-3 text-sm text-secondary sm:text-[15px]">
+                Zero LLM · EN &amp; ID ·{" "}
+                <span className="folio-tag">[Hal. X]</span> page anchors · export{" "}
+                <span className="font-mono text-xs text-ink">.xlsx</span> /{" "}
+                <span className="font-mono text-xs text-ink">.docx</span>
               </p>
 
-              <form onSubmit={handleAnalyze} className="card mt-6 p-4 sm:p-5">
+              <form onSubmit={handleAnalyze} className="surface-card mt-6 p-4 sm:p-5">
                 <div
                   onDragOver={(event) => {
                     event.preventDefault();
@@ -624,25 +495,28 @@ export default function Home() {
                   }}
                   onDragLeave={() => setDragActive(false)}
                   onDrop={onDrop}
-                  className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-[border-color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                  className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center transition-[border-color,background-color,transform] duration-150 ease-archival ${
                     dragActive
-                      ? "scale-[1.01] border-pine-600 bg-pine-50"
-                      : "border-pine-900/20 bg-paper/70 hover:border-pine-900/35 hover:bg-pine-50/40"
+                      ? "scale-[1.01] border-pine bg-pine-soft/70"
+                      : "border-hairline-strong bg-canvas/70 hover:border-pine/45 hover:bg-pine-soft/30"
                   }`}
                 >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-pine-900 text-white shadow-sm">
-                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-                      <path d="M12 16V4m0 0 4 4m-4-4L8 8" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15" strokeLinecap="round" />
-                    </svg>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-pine text-surface">
+                    <Upload size={20} strokeWidth={1.6} aria-hidden="true" />
                   </div>
-                  <p className="mt-3 text-sm font-extrabold text-pine-950">
+                  <p className="mt-3 text-sm font-medium text-ink">
                     Drop PDFs here
                   </p>
-                  <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-                    <span className="pill text-[11px]">Max {config.max_batch_files} PDF</span>
-                    <span className="pill text-[11px]">≤{config.max_pdf_mb} MB</span>
-                    <span className="pill text-[11px]">Text PDF · Auto-delete</span>
+                  <div className="mt-2 flex flex-wrap justify-center gap-1.5 font-mono text-[11px] text-secondary">
+                    <span className="rounded-md border border-hairline bg-surface px-2 py-0.5">
+                      Max {config.max_batch_files} PDF
+                    </span>
+                    <span className="rounded-md border border-hairline bg-surface px-2 py-0.5">
+                      ≤{config.max_pdf_mb} MB
+                    </span>
+                    <span className="rounded-md border border-hairline bg-surface px-2 py-0.5">
+                      Text PDF · Auto-delete
+                    </span>
                   </div>
                   <input
                     ref={inputRef}
@@ -656,18 +530,16 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => inputRef.current?.click()}
-                    className="btn-ghost btn-sm mt-4 bg-white"
+                    className="btn-secondary btn-sm mt-4"
                     disabled={loading}
                   >
-                    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true">
-                      <path d="M10 2a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2h-6v6a1 1 0 1 1-2 0v-6H3a1 1 0 1 1 0-2h6V3a1 1 0 0 1 1-1Z" />
-                    </svg>
+                    <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
                     Pilih PDF
                   </button>
                 </div>
 
                 {fileError && (
-                  <p role="alert" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-950">
+                  <p role="alert" className="mt-3 rounded-lg border border-caution/25 bg-caution-soft px-3.5 py-2 text-xs font-medium text-caution">
                     {fileError}
                   </p>
                 )}
@@ -675,7 +547,7 @@ export default function Home() {
                 {files.length > 0 && (
                   <div className="mt-4">
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="tabular text-xs font-bold text-pine-900/80">
+                      <p className="tabular font-mono text-xs text-secondary">
                         {files.length} PDF · {formatBytes(totalBatchBytes)}
                       </p>
                       {files.length > 1 && (
@@ -685,38 +557,36 @@ export default function Home() {
                             setFiles([]);
                             setFileError("");
                           }}
-                          className="cursor-pointer text-xs font-bold text-red-800 underline underline-offset-2 hover:text-red-950"
+                          className="cursor-pointer text-xs font-medium text-danger underline underline-offset-2 hover:text-danger/80"
                           disabled={loading}
                         >
                           Clear all
                         </button>
                       )}
                     </div>
-                    <ul className="divide-y divide-pine-900/10 rounded-xl border border-pine-900/15 bg-white" aria-label="Selected PDFs">
+                    <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-canvas" aria-label="Selected PDFs">
                       {files.map((file, index) => (
                         <li
                           key={`${file.name}-${file.lastModified}-${index}`}
                           className="flex items-center gap-3 px-3 py-2"
                         >
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 font-mono text-[11px] font-extrabold text-red-800">
-                            PDF
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-pine-soft text-pine">
+                            <FileText size={16} strokeWidth={1.6} aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-pine-950">
+                            <span className="block truncate text-sm font-medium text-ink">
                               {file.name}
                             </span>
-                            <span className="tabular text-xs text-pine-900/65">{formatBytes(file.size)}</span>
+                            <span className="tabular font-mono text-xs text-muted">{formatBytes(file.size)}</span>
                           </span>
                           <button
                             type="button"
                             onClick={() => removeFile(index)}
                             disabled={loading}
-                            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-pine-900/65 transition-colors hover:bg-red-50 hover:text-red-800"
+                            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors duration-150 ease-archival hover:bg-danger-soft hover:text-danger"
                             aria-label={`Remove ${file.name}`}
                           >
-                            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-                            </svg>
+                            <X size={15} strokeWidth={1.6} aria-hidden="true" />
                           </button>
                         </li>
                       ))}
@@ -725,35 +595,35 @@ export default function Home() {
                 )}
 
                 {quotaExceeded && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-caution/25 bg-caution-soft px-3.5 py-2.5 text-xs font-medium text-caution">
                     <span className="tabular">
                       Butuh {files.length} kuota · tersisa {remaining} PDF.
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPaywallOpen(true)}
-                      className="btn-accent btn-sm"
+                      onClick={openPaywall}
+                      className="btn-primary btn-sm"
                     >
                       Top up {formatIDR(config.pack_price_idr)}
                     </button>
                   </div>
                 )}
 
-                <div className="mt-4 flex flex-col justify-between gap-3 border-t border-pine-900/10 pt-4 sm:flex-row sm:items-center">
+                <div className="mt-4 flex flex-col justify-between gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center">
                   <label className="flex cursor-pointer items-center gap-2.5">
                     <input
                       type="checkbox"
                       checked={consent}
                       onChange={(event) => setConsent(event.target.checked)}
                       disabled={loading}
-                      className="h-5 w-5 shrink-0 cursor-pointer rounded border-pine-900/30 text-pine-700 focus:ring-pine-600"
+                      className="h-4 w-4 shrink-0 cursor-pointer rounded border-hairline-strong accent-pine"
                     />
-                    <span className="text-xs font-medium text-pine-900/85">
+                    <span className="text-xs text-secondary">
                       Setuju{" "}
                       <button
                         type="button"
-                        onClick={() => setPrivacyOpen(true)}
-                        className="cursor-pointer font-bold text-pine-950 underline decoration-pine-500 underline-offset-2"
+                        onClick={openPrivacy}
+                        className="cursor-pointer font-medium text-ink underline decoration-pine/40 underline-offset-2 hover:text-pine"
                       >
                         UU PDP No. 27/2022
                       </button>{" "}
@@ -763,13 +633,13 @@ export default function Home() {
 
                   <button
                     type="submit"
-                    className="btn-primary min-w-[176px] shrink-0 px-5"
+                    className="btn-hero btn-primary min-w-[176px] shrink-0"
                     disabled={loading || !files.length || !consent}
                   >
                     {loading ? (
                       <>
                         <span
-                          className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                          className="h-4 w-4 animate-spin rounded-full border-2 border-surface/30 border-t-surface"
                           aria-hidden="true"
                         />
                         Analyzing {files.length} PDF…
@@ -777,9 +647,7 @@ export default function Home() {
                     ) : (
                       <>
                         Generate Matrix
-                        <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true">
-                          <path d="M10.7 3.3a1 1 0 0 0-1.4 1.4L13.6 9H3a1 1 0 1 0 0 2h10.6l-4.3 4.3a1 1 0 0 0 1.4 1.4l6-6a1 1 0 0 0 0-1.4l-6-6Z" />
-                        </svg>
+                        <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
                       </>
                     )}
                   </button>
@@ -788,14 +656,14 @@ export default function Home() {
                 {error && (
                   <div
                     role="alert"
-                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-900"
+                    className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
                   >
                     <span>{error}</span>
                     {error.toLowerCase().includes("kuota") && (
                       <button
                         type="button"
-                        onClick={() => setPaywallOpen(true)}
-                        className="btn-accent btn-sm"
+                        onClick={openPaywall}
+                        className="btn-primary btn-sm"
                       >
                         Top up
                       </button>
@@ -804,10 +672,10 @@ export default function Home() {
                 )}
 
                 {result?.errors?.length ? (
-                  <ul className="mt-3 space-y-1 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                  <ul className="mt-3 space-y-1 rounded-lg border border-caution/25 bg-caution-soft px-3.5 py-2.5 text-xs text-caution">
                     {result.errors.map((item, index) => (
                       <li key={`${item.filename}-${index}`}>
-                        <strong>{item.filename}:</strong> {item.message}
+                        <strong className="font-medium text-ink">{item.filename}:</strong> {item.message}
                       </li>
                     ))}
                   </ul>
@@ -816,8 +684,8 @@ export default function Home() {
             </div>
 
             {!result && (
-              <div className="lg:pt-2">
-                <OutputPreview />
+              <div className="relative z-10 lg:pt-2">
+                <HeroMatrixPreview />
               </div>
             )}
           </div>
@@ -839,38 +707,38 @@ export default function Home() {
           </div>
         )}
 
-        {/* Benchmark */}
-        <section id="benchmark" className="scroll-mt-20 border-t border-pine-900/15 bg-white/70 py-12 sm:py-16">
+        {/* Benchmark Ledger */}
+        <section id="benchmark" className="scroll-mt-20 border-t border-hairline bg-surface py-12 sm:py-16">
           <div className="container-page">
             <div className="grid items-start gap-8 lg:grid-cols-[0.82fr_1.18fr]">
               <div>
-                <h2 className="font-display text-2xl font-bold tracking-tight text-pine-950 sm:text-3xl">
+                <h2 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink sm:text-3xl">
                   ML Benchmark
                 </h2>
-                <p className="mt-2 text-sm text-pine-900/75">
+                <p className="mt-2 text-sm text-secondary">
                   Official test splits · doc-disjoint · zero leakage.
                 </p>
 
-                <div className="mt-5 space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2 border-b border-pine-900/10 pb-2">
-                    <span className="font-semibold text-pine-900/75">Metrics &amp; CM PNGs</span>
-                    <code className="inline-block whitespace-nowrap rounded bg-white px-1.5 py-0.5 font-mono text-xs text-pine-950 ring-1 ring-pine-900/15">
+                <div className="mt-5 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2.5">
+                    <span className="text-secondary">Metrics &amp; CM PNGs</span>
+                    <code className="inline-block whitespace-nowrap rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-xs text-ink">
                       ml/artifacts/metrics.json
                     </code>
                   </div>
                   <div className="flex items-center justify-between gap-2 pb-1">
-                    <span className="font-semibold text-pine-900/75">Smoke check (&lt;5s CPU)</span>
-                    <code className="inline-block whitespace-nowrap rounded bg-white px-1.5 py-0.5 font-mono text-xs text-pine-950 ring-1 ring-pine-900/15">
+                    <span className="text-secondary">Smoke check (&lt;5s CPU)</span>
+                    <code className="inline-block whitespace-nowrap rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-xs text-ink">
                       python ml/train_benchmark.py --mode smoke
                     </code>
                   </div>
                 </div>
               </div>
 
-              <div className="card overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-pine-950 px-4 py-2.5">
-                  <span className="text-xs font-bold text-white/90">{activeBenchmark.meta}</span>
-                  <div className="inline-flex rounded-lg bg-white/10 p-0.5" role="group" aria-label="Benchmark dataset">
+              <div className="surface-card overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-raised px-4 py-2.5">
+                  <span className="font-mono text-xs text-secondary">{activeBenchmark.meta}</span>
+                  <div className="inline-flex rounded-lg border border-hairline bg-surface p-0.5" role="group" aria-label="Benchmark dataset">
                     {(
                       [
                         ["pubmed", "PubMed 20k RCT"],
@@ -882,10 +750,10 @@ export default function Home() {
                         type="button"
                         onClick={() => setBenchmarkTab(key)}
                         aria-pressed={benchmarkTab === key}
-                        className={`min-h-[30px] cursor-pointer rounded-md px-2.5 text-xs font-bold transition-colors ${
+                        className={`min-h-[30px] cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors duration-150 ease-archival ${
                           benchmarkTab === key
-                            ? "bg-white text-pine-950 shadow-sm"
-                            : "text-white/80 hover:text-white"
+                            ? "bg-pine text-surface"
+                            : "text-secondary hover:text-ink"
                         }`}
                       >
                         {label}
@@ -894,25 +762,27 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="divide-y divide-pine-900/10">
+                <div className="divide-y divide-hairline">
                   {activeBenchmark.rows.map((row) => (
-                    <div key={row.name} className={`px-4 py-3 ${row.highlight ? "bg-pine-50/55" : "bg-white"}`}>
+                    <div key={row.name} className={`px-4 py-3 ${row.highlight ? "bg-pine-soft/55" : "bg-surface"}`}>
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="text-sm font-bold text-pine-950">{row.name}</p>
-                        <div className="tabular flex items-center gap-2 font-mono text-xs font-bold text-pine-950">
+                        <p className="text-sm font-medium text-ink">{row.name}</p>
+                        <div className="tabular flex items-center gap-2 font-mono text-xs font-medium text-ink">
                           <span>Acc {row.acc.toFixed(2)}%</span>
-                          <span className="text-pine-900/40">·</span>
-                          <span className="text-pine-800">mF1 {row.mf1.toFixed(2)}%</span>
+                          <span className="text-muted">·</span>
+                          <span className="text-pine">mF1 {row.mf1.toFixed(2)}%</span>
                         </div>
                       </div>
                       <div className="mt-2 flex items-center gap-3">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-pine-900/10">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised">
                           <div
-                            className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${row.highlight ? "bg-pine-700" : "bg-pine-500"}`}
+                            className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-archival ${
+                              row.highlight ? "bg-pine" : "bg-pine/55"
+                            }`}
                             style={{ transform: `scaleX(${row.acc / 100})` }}
                           />
                         </div>
-                        <span className="shrink-0 rounded-full border border-pine-900/15 bg-white px-2 py-0.5 text-[11px] font-bold text-pine-900">
+                        <span className="shrink-0 rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] text-secondary">
                           {row.tag}
                         </span>
                       </div>
@@ -925,27 +795,27 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-pine-900/15 bg-pine-950 text-white">
-        <div className="container-page flex flex-col items-start justify-between gap-4 py-6 text-xs text-white/80 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-display text-sm font-bold text-white">SaringRiset AI</span>
-            <span className="text-white/40">·</span>
+      <footer className="border-t border-hairline bg-canvas">
+        <div className="container-page flex flex-col items-start justify-between gap-4 py-6 text-xs text-secondary sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-display text-sm font-medium text-ink">SaringRiset AI</span>
+            <span className="text-muted">·</span>
             <span>UU PDP No. 27/2022</span>
-            <span className="text-white/40">·</span>
+            <span className="text-muted">·</span>
             <span>Zero LLM API</span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-semibold">
-            <button type="button" onClick={() => setPaywallOpen(true)} className="cursor-pointer hover:text-white hover:underline">
+          <div className="flex flex-wrap items-center gap-4 font-medium">
+            <button type="button" onClick={openPaywall} className="cursor-pointer transition-colors hover:text-ink hover:underline">
               Paket ({formatIDR(config.pack_price_idr)})
             </button>
-            <button type="button" onClick={() => setPrivacyOpen(true)} className="cursor-pointer hover:text-white hover:underline">
+            <button type="button" onClick={openPrivacy} className="cursor-pointer transition-colors hover:text-ink hover:underline">
               Privasi &amp; Hapus
             </button>
             <Link
               to="/admin"
               onMouseEnter={preloadAdmin}
               onFocus={preloadAdmin}
-              className="hover:text-white hover:underline"
+              className="transition-colors hover:text-ink hover:underline"
             >
               Admin
             </Link>
@@ -966,7 +836,7 @@ export default function Home() {
         {toast && (
           <div
             role="status"
-            className="animate-toast-in rounded-full border border-white/15 bg-pine-950 px-4 py-2.5 text-xs font-bold text-white shadow-lift"
+            className="animate-toast-in rounded-lg border border-hairline bg-ink px-4 py-2 text-xs font-medium text-surface shadow-modal"
           >
             {toast}
           </div>

@@ -6,8 +6,8 @@ const Admin = lazy(() => import("./pages/Admin"));
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-paper px-4">
-      <div className="w-full max-w-sm space-y-3 rounded-2xl border border-pine-900/10 bg-white p-6 shadow-card">
+    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4">
+      <div className="surface-card w-full max-w-sm space-y-3 p-6">
         <div className="skeleton h-4 w-24" />
         <div className="skeleton h-7 w-48" />
         <div className="skeleton h-10 w-full" />

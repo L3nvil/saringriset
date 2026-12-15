@@ -1,4 +1,5 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Download, Search, Trash2, X } from "lucide-react";
 import { ROLES, type MatrixCell, type MatrixPaper, type RoleKey } from "../lib/api";
 
 interface Props {
@@ -13,45 +14,25 @@ interface Props {
   onDeleteData?: () => void;
 }
 
-const ROLE_TINT: Record<RoleKey, string> = {
-  BACKGROUND: "bg-slate-50/70 border-slate-300/70",
-  OBJECTIVE: "bg-amber-50/50 border-amber-300/60",
-  METHODS: "bg-pine-50/55 border-pine-300/60",
-  RESULTS: "bg-emerald-50/55 border-emerald-300/60",
-  CONCLUSIONS: "bg-teal-50/50 border-teal-300/60",
-};
-
-function confidenceTone(value: number): { badge: string; bar: string; label: string } {
+function confidenceTone(value: number): { dot: string; text: string; label: string } {
   if (value >= 0.75) {
-    return {
-      badge: "border-pine-700/25 bg-pine-50 text-pine-900",
-      bar: "bg-pine-600",
-      label: "High",
-    };
+    return { dot: "bg-positive", text: "text-ink", label: "High" };
   }
   if (value >= 0.5) {
-    return {
-      badge: "border-amber-600/30 bg-amber-50 text-amber-950",
-      bar: "bg-amber-600",
-      label: "Mid",
-    };
+    return { dot: "bg-caution", text: "text-caution", label: "Mid" };
   }
-  return {
-    badge: "border-slate-400/35 bg-slate-100 text-slate-800",
-    bar: "bg-slate-500",
-    label: "Low",
-  };
+  return { dot: "bg-muted", text: "text-muted", label: "Low" };
 }
 
-function ConfidenceBadge({ value }: { value: number }) {
+function ConfidenceReadout({ value }: { value: number }) {
   const tone = confidenceTone(value);
   const pct = Math.round(value * 100);
   return (
     <span
-      className={`tabular inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold ${tone.badge}`}
+      className={`inline-flex items-center gap-1.5 font-mono text-xs tabular ${tone.text}`}
       title={`Model confidence ${pct}% (${tone.label})`}
     >
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.bar}`} aria-hidden="true" />
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden="true" />
       {pct}%
     </span>
   );
@@ -61,18 +42,14 @@ function LanguageBadge({ language }: { language: string }) {
   const isId = language === "id";
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold ${
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-medium ${
         isId
-          ? "border-amber-600/30 bg-amber-50 text-amber-950"
-          : "border-pine-700/20 bg-pine-50 text-pine-900"
+          ? "border-caution/25 bg-caution-soft text-caution"
+          : "border-pine/20 bg-pine-soft text-pine"
       }`}
       title={isId ? "Bahasa Indonesia" : "English"}
     >
-      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0 opacity-75" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-        <circle cx="10" cy="10" r="7.25" />
-        <path d="M2.8 10h14.4M10 2.8c2 2.1 3 4.5 3 7.2s-1 5.1-3 7.2c-2-2.1-3-4.5-3-7.2s1-5.1 3-7.2Z" />
-      </svg>
-      <span>{isId ? "ID" : "EN"}</span>
+      {isId ? "ID" : "EN"}
     </span>
   );
 }
@@ -112,57 +89,43 @@ const EvidenceCard = memo(function EvidenceCard({
 
   return (
     <blockquote
-      className={`group relative rounded-xl border transition-colors ${
+      className={`group relative rounded-lg border transition-colors duration-150 ease-archival ${
         matched
-          ? "border-amber-500/70 bg-amber-50/80"
-          : `${ROLE_TINT[role]} hover:border-pine-900/25 hover:bg-white`
-      } ${compact ? "p-2.5" : "p-3.5"}`}
+          ? "border-caution/60 bg-caution-soft/75"
+          : "border-hairline bg-canvas hover:border-hairline-strong hover:bg-surface"
+      } ${compact ? "p-2.5" : "p-3"}`}
     >
       <p
-        className={`overflow-wrap-anywhere pr-9 text-ink ${
-          compact ? "text-xs leading-relaxed" : "text-[13.5px] leading-[1.6]"
+        className={`overflow-wrap-anywhere pr-8 text-ink ${
+          compact ? "text-xs leading-relaxed" : "text-[13px] leading-relaxed"
         }`}
       >
-        <span aria-hidden="true" className="font-display text-pine-700">
-          “
-        </span>
-        {cell.text}
-        <span aria-hidden="true" className="font-display text-pine-700">
-          ”
-        </span>
+        “{cell.text}”
       </p>
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <span
-          className="tabular inline-flex items-center rounded-md bg-pine-900/[0.08] px-2 py-0.5 font-mono text-[11px] font-bold text-pine-950"
-          title={`Page ${cell.page}`}
-        >
+      <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+        <span className="folio-tag" title={`Page ${cell.page}`}>
           [Hal. {cell.page}]
         </span>
-        <ConfidenceBadge value={cell.confidence} />
+        <ConfidenceReadout value={cell.confidence} />
       </div>
       <button
         type="button"
         onClick={copy}
-        className="absolute right-1.5 top-1.5 flex h-9 w-9 cursor-pointer touch-manipulation items-center justify-center rounded-lg text-pine-900/70 opacity-85 transition-[opacity,background-color,color,transform] duration-150 hover:bg-pine-900/10 hover:text-pine-950 focus:opacity-100 active:scale-[0.95] sm:opacity-55 sm:group-hover:opacity-100"
+        className="absolute right-1.5 top-1.5 inline-flex h-8 w-8 cursor-pointer touch-manipulation items-center justify-center rounded-md text-muted opacity-85 transition-[opacity,background-color,color,transform] duration-150 ease-archival hover:bg-raised hover:text-ink focus:opacity-100 active:scale-[0.95] sm:opacity-50 sm:group-hover:opacity-100"
         aria-label={`Copy ${role.toLowerCase()} quote from page ${cell.page}`}
         title="Copy verbatim"
       >
         {copied ? (
-          <svg viewBox="0 0 20 20" className="h-4 w-4 text-pine-700" fill="currentColor" aria-hidden="true">
-            <path d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4l3.3 3.29 7.3-7.3a1 1 0 0 1 1.4 0Z" />
-          </svg>
+          <Check size={15} strokeWidth={1.75} className="text-positive" aria-hidden="true" />
         ) : (
-          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-            <path d="M6 2a2 2 0 0 0-2 2v9a1 1 0 1 0 2 0V4h7a1 1 0 1 0 0-2H6Z" />
-            <path d="M9 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H9Zm0 2h6v8H9V8Z" />
-          </svg>
+          <Copy size={15} strokeWidth={1.5} aria-hidden="true" />
         )}
       </button>
       <span className="sr-only" aria-live="polite">
         {copied ? "Copied" : ""}
       </span>
       {copied && (
-        <span className="pointer-events-none absolute right-11 top-2.5 rounded-md bg-pine-950 px-2 py-1 text-[11px] font-bold text-white shadow-sm">
+        <span className="pointer-events-none absolute right-10 top-2 rounded-md border border-hairline bg-ink px-2 py-0.5 text-[11px] font-medium text-surface">
           Copied
         </span>
       )}
@@ -173,7 +136,7 @@ const EvidenceCard = memo(function EvidenceCard({
 function EmptyCell({ filtered }: { filtered: boolean }) {
   return (
     <div
-      className="flex min-h-[54px] items-center justify-center rounded-xl border border-dashed border-pine-900/20 bg-paper/40 px-3 py-2 text-xs font-medium text-pine-900/60"
+      className="flex min-h-[52px] items-center justify-center rounded-lg border border-dashed border-hairline-strong bg-canvas/50 px-3 py-2 text-xs text-muted"
       title={filtered ? "Hidden by active filter" : "No high-confidence sentence found"}
     >
       {filtered ? "Filtered out" : "—"}
@@ -183,12 +146,12 @@ function EmptyCell({ filtered }: { filtered: boolean }) {
 
 function PaperMeta({ paper }: { paper: MatrixPaper }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="pill tabular">{paper.page_count}p</span>
-      {paper.sentence_count ? <span className="pill tabular">{paper.sentence_count} sents</span> : null}
+    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted tabular">
+      <span>{paper.page_count}p</span>
+      {paper.sentence_count ? <span>· {paper.sentence_count} sents</span> : null}
       {paper.engine ? (
-        <span className="pill max-w-[175px] truncate font-mono text-[11px]" title={paper.engine}>
-          {paper.engine}
+        <span className="max-w-[165px] truncate" title={paper.engine}>
+          · {paper.engine}
         </span>
       ) : null}
     </div>
@@ -211,21 +174,21 @@ function pageAnchors(paper: MatrixPaper): string {
 const PaperHeader = memo(function PaperHeader({ paper }: { paper: MatrixPaper }) {
   return (
     <>
-      <p className="overflow-wrap-anywhere font-display text-[15px] font-bold leading-snug text-pine-950">
+      <p className="overflow-wrap-anywhere font-display text-[15px] font-medium leading-snug text-ink">
         {paper.title || paper.filename}
       </p>
-      <p className="mt-1 overflow-wrap-anywhere text-xs text-pine-900/75">
+      <p className="mt-1 overflow-wrap-anywhere text-xs text-secondary">
         {paper.authors || "Unknown author"} ({paper.year || "—"})
       </p>
-      <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-pine-900/60">
+      <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-muted">
         {paper.filename}
       </p>
       {paper.doi ? (
-        <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-pine-800">
+        <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-pine">
           DOI: {paper.doi}
         </p>
       ) : null}
-      <div className="mt-2.5">
+      <div className="mt-2">
         <PaperMeta paper={paper} />
       </div>
     </>
@@ -302,24 +265,24 @@ const MatrixTable = memo(function MatrixTable({
 
   return (
     <section id="matrix" className="scroll-mt-24">
-      <div className="card overflow-hidden">
+      <div className="surface-card overflow-hidden">
         {/* Matrix Header & Actions */}
-        <div className="border-b border-pine-900/15 bg-white p-4 sm:p-5">
+        <div className="border-b border-hairline bg-surface p-4 sm:p-5">
           <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-2xl font-bold tracking-tight text-pine-950">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink">
                 Literature Matrix
               </h2>
-              <span className="rounded-full bg-pine-800 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
+              <span className="rounded-md bg-pine px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider text-surface">
                 Verbatim
               </span>
-              <span className="pill tabular bg-pine-50 text-pine-900">
+              <span className="font-mono text-xs text-secondary tabular">
                 {processed ?? preparedEntries.length}
                 {requested && requested !== processed ? `/${requested}` : ""} PDF · {totalQuotes} quotes
                 {processingMs ? ` · ${processingMs} ms` : ""}
               </span>
               {jobId ? (
-                <span className="pill hidden font-mono text-pine-900/75 xl:inline-flex">
+                <span className="hidden rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] text-muted xl:inline-flex">
                   #{jobId.slice(0, 8)}
                 </span>
               ) : null}
@@ -334,16 +297,16 @@ const MatrixTable = memo(function MatrixTable({
                     className="btn-primary btn-sm min-w-[84px]"
                     disabled={exporting !== null}
                   >
-                    <DownloadIcon />
+                    <Download size={14} strokeWidth={1.75} aria-hidden="true" />
                     {exporting === "xlsx" ? "Export…" : ".xlsx"}
                   </button>
                   <button
                     type="button"
                     onClick={() => onExport("docx")}
-                    className="btn-ghost btn-sm min-w-[84px]"
+                    className="btn-secondary btn-sm min-w-[84px]"
                     disabled={exporting !== null}
                   >
-                    <DownloadIcon />
+                    <Download size={14} strokeWidth={1.75} aria-hidden="true" />
                     {exporting === "docx" ? "Export…" : ".docx"}
                   </button>
                 </>
@@ -352,8 +315,9 @@ const MatrixTable = memo(function MatrixTable({
                 <button
                   type="button"
                   onClick={onDeleteData}
-                  className="btn-ghost btn-sm border-red-300 text-red-800 hover:border-red-400 hover:bg-red-50"
+                  className="btn-secondary btn-sm border-danger/30 text-danger hover:bg-danger-soft"
                 >
+                  <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
                   Hapus Data
                 </button>
               )}
@@ -361,47 +325,43 @@ const MatrixTable = memo(function MatrixTable({
           </div>
 
           {/* Filter Toolbar */}
-          <div className="mt-4 flex flex-col gap-3 border-t border-pine-900/10 pt-3.5 md:flex-row md:items-center md:justify-between">
+          <div className="mt-4 flex flex-col gap-3 border-t border-hairline pt-3.5 md:flex-row md:items-center md:justify-between">
             <div className="relative flex-1 md:max-w-md">
               <label htmlFor="matrix-search" className="sr-only">
                 Search quotes, methods, or numbers
               </label>
-              <svg
-                viewBox="0 0 20 20"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-pine-900/55"
-                fill="currentColor"
+              <Search
+                size={15}
+                strokeWidth={1.5}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
                 aria-hidden="true"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M9 3.5a5.5 5.5 0 1 0 3.47 9.77l3.63 3.63a.75.75 0 1 0 1.06-1.06l-3.63-3.63A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z"
-                  clipRule="evenodd"
-                />
-              </svg>
+              />
               <input
                 id="matrix-search"
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search quotes, methods, p-value…"
-                className="input min-h-[40px] pl-9 pr-9 text-sm"
+                className="input-field pl-9 pr-9"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-pine-900/60 hover:bg-pine-900/10 hover:text-pine-950"
+                  className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink"
                   aria-label="Clear search"
                 >
-                  <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-                    <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-                  </svg>
+                  <X size={15} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-pine-900/15 bg-paper p-0.5" role="group" aria-label="Confidence filter">
+              <div
+                className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5"
+                role="group"
+                aria-label="Confidence filter"
+              >
                 {(
                   [
                     [0, "All"],
@@ -414,10 +374,10 @@ const MatrixTable = memo(function MatrixTable({
                     type="button"
                     onClick={() => setMinConfidence(threshold)}
                     aria-pressed={minConfidence === threshold}
-                    className={`min-h-[34px] cursor-pointer rounded-lg px-2.5 text-xs font-bold transition-colors ${
+                    className={`min-h-[32px] cursor-pointer rounded-md px-2.5 font-mono text-xs font-medium transition-colors duration-150 ease-archival ${
                       minConfidence === threshold
-                        ? "bg-pine-800 text-white shadow-sm"
-                        : "text-pine-900/75 hover:text-pine-950"
+                        ? "bg-pine text-surface"
+                        : "text-secondary hover:text-ink"
                     }`}
                   >
                     {label}
@@ -429,7 +389,7 @@ const MatrixTable = memo(function MatrixTable({
                 type="button"
                 onClick={() => setCompact((value) => !value)}
                 aria-pressed={compact}
-                className="btn-ghost btn-sm min-h-[36px] min-w-[82px]"
+                className="btn-secondary btn-sm min-w-[82px]"
               >
                 {compact ? "Comfort" : "Compact"}
               </button>
@@ -442,10 +402,10 @@ const MatrixTable = memo(function MatrixTable({
                 type="button"
                 onClick={() => setPaperFilter("all")}
                 aria-pressed={paperFilter === "all"}
-                className={`min-h-[36px] cursor-pointer rounded-full px-3 text-xs font-bold transition-colors ${
+                className={`min-h-[32px] cursor-pointer rounded-lg px-3 text-xs font-medium transition-colors duration-150 ease-archival ${
                   paperFilter === "all"
-                    ? "bg-pine-800 text-white"
-                    : "border border-pine-900/15 bg-white text-pine-900/80 hover:border-pine-900/35"
+                    ? "bg-pine text-surface"
+                    : "border border-hairline bg-canvas text-secondary hover:border-hairline-strong hover:text-ink"
                 }`}
               >
                 All ({papers.length})
@@ -456,10 +416,10 @@ const MatrixTable = memo(function MatrixTable({
                   type="button"
                   onClick={() => setPaperFilter(index)}
                   aria-pressed={paperFilter === index}
-                  className={`min-h-[36px] max-w-[240px] cursor-pointer truncate rounded-full px-3 text-xs font-bold transition-colors ${
+                  className={`min-h-[32px] max-w-[240px] cursor-pointer truncate rounded-lg px-3 text-xs font-medium transition-colors duration-150 ease-archival ${
                     paperFilter === index
-                      ? "bg-pine-800 text-white"
-                      : "border border-pine-900/15 bg-white text-pine-900/80 hover:border-pine-900/35"
+                      ? "bg-pine text-surface"
+                      : "border border-hairline bg-canvas text-secondary hover:border-hairline-strong hover:text-ink"
                   }`}
                   title={paper.filename}
                 >
@@ -474,22 +434,22 @@ const MatrixTable = memo(function MatrixTable({
         <div className="hidden overflow-x-auto scrollbar-thin lg:block">
           <table className="w-full min-w-[1840px] border-collapse text-left align-top">
             <thead>
-              <tr className="bg-pine-950 text-white">
+              <tr className="border-b border-hairline bg-raised text-ink">
                 <th
                   scope="col"
-                  className="sticky left-0 z-30 w-[56px] min-w-[56px] border-r border-white/15 bg-pine-950 px-3 py-3.5 text-center text-xs font-extrabold uppercase tracking-[0.1em]"
+                  className="sticky left-0 z-30 w-[56px] min-w-[56px] border-r border-hairline bg-raised px-3 py-3 text-center font-mono text-xs font-medium uppercase tracking-wider text-secondary"
                 >
                   No
                 </th>
                 <th
                   scope="col"
-                  className="sticky left-[56px] z-30 w-[280px] min-w-[280px] border-r border-white/15 bg-pine-950 px-4 py-3.5 text-xs font-extrabold uppercase tracking-[0.12em] shadow-sticky-r"
+                  className="sticky left-[56px] z-30 w-[280px] min-w-[280px] border-r border-hairline bg-raised px-4 py-3 text-xs font-medium uppercase tracking-wider text-secondary shadow-sticky-r"
                 >
                   Judul &amp; Penulis/Tahun
                 </th>
                 <th
                   scope="col"
-                  className="w-[92px] min-w-[92px] border-r border-white/15 px-3 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em]"
+                  className="w-[84px] min-w-[84px] border-r border-hairline px-3 py-3 text-xs font-medium uppercase tracking-wider text-secondary"
                 >
                   Lang
                 </th>
@@ -497,19 +457,19 @@ const MatrixTable = memo(function MatrixTable({
                   <th
                     key={role.key}
                     scope="col"
-                    className="min-w-[250px] border-r border-white/15 px-4 py-3.5 align-top"
+                    className="min-w-[250px] border-r border-hairline px-4 py-3 align-top"
                   >
-                    <span className="block text-xs font-extrabold uppercase tracking-[0.1em]">
+                    <span className="block text-xs font-semibold text-ink">
                       {role.label}
                     </span>
-                    <span className="mt-0.5 block text-[11px] font-medium normal-case tracking-normal text-white/70">
+                    <span className="mt-0.5 block font-mono text-[11px] font-normal text-muted">
                       {role.key}
                     </span>
                   </th>
                 ))}
                 <th
                   scope="col"
-                  className="w-[120px] min-w-[120px] px-3.5 py-3.5 text-xs font-extrabold uppercase tracking-[0.1em]"
+                  className="w-[120px] min-w-[120px] px-3.5 py-3 text-xs font-medium uppercase tracking-wider text-secondary"
                 >
                   Anchors
                 </th>
@@ -519,26 +479,26 @@ const MatrixTable = memo(function MatrixTable({
               {preparedEntries.map(({ paper, originalIndex, anchors, roles }) => (
                 <tr
                   key={`${paper.filename}-${originalIndex}`}
-                  className="content-auto border-b border-pine-900/15 bg-white last:border-b-0"
+                  className="content-auto border-b border-hairline bg-surface last:border-b-0"
                 >
-                  <td className="tabular sticky left-0 z-20 w-[56px] min-w-[56px] border-r border-pine-900/15 bg-white px-3 py-4 text-center align-top font-mono text-xs font-extrabold text-pine-800">
+                  <td className="tabular sticky left-0 z-20 w-[56px] min-w-[56px] border-r border-hairline bg-surface px-3 py-4 text-center align-top font-mono text-xs font-medium text-pine">
                     {originalIndex + 1}
                   </td>
                   <th
                     scope="row"
-                    className="sticky left-[56px] z-20 w-[280px] min-w-[280px] border-r border-pine-900/15 bg-white px-4 py-4 align-top font-normal shadow-sticky-r"
+                    className="sticky left-[56px] z-20 w-[280px] min-w-[280px] border-r border-hairline bg-surface px-4 py-4 align-top font-normal shadow-sticky-r"
                   >
                     <PaperHeader paper={paper} />
                     {paper.warnings?.map((warning) => (
                       <p
                         key={warning}
-                        className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs leading-relaxed text-amber-950"
+                        className="mt-2.5 rounded-lg border border-caution/25 bg-caution-soft px-2.5 py-1.5 text-xs leading-relaxed text-caution"
                       >
                         {warning}
                       </p>
                     ))}
                   </th>
-                  <td className="w-[92px] min-w-[92px] border-r border-pine-900/15 px-3 py-4 align-top">
+                  <td className="w-[84px] min-w-[84px] border-r border-hairline px-3 py-4 align-top">
                     <LanguageBadge language={paper.language} />
                   </td>
                   {ROLES.map((role) => {
@@ -546,7 +506,7 @@ const MatrixTable = memo(function MatrixTable({
                     return (
                       <td
                         key={role.key}
-                        className="min-w-[250px] border-r border-pine-900/15 px-3.5 py-3.5 align-top last:border-r-0"
+                        className="min-w-[250px] border-r border-hairline px-3.5 py-3.5 align-top last:border-r-0"
                       >
                         <div className="space-y-2.5">
                           {cells.length ? (
@@ -567,7 +527,7 @@ const MatrixTable = memo(function MatrixTable({
                     );
                   })}
                   <td className="w-[120px] min-w-[120px] px-3.5 py-4 align-top">
-                    <span className="tabular font-mono text-xs font-semibold leading-relaxed text-pine-900">
+                    <span className="tabular font-mono text-xs font-medium leading-relaxed text-pine">
                       {anchors}
                     </span>
                   </td>
@@ -575,7 +535,7 @@ const MatrixTable = memo(function MatrixTable({
               ))}
               {!preparedEntries.length && (
                 <tr>
-                  <td colSpan={9} className="px-6 py-10 text-center text-sm text-pine-900/75">
+                  <td colSpan={9} className="px-6 py-10 text-center text-sm text-secondary">
                     No match for <strong>“{searchQuery}”</strong>.{" "}
                     <button
                       type="button"
@@ -584,7 +544,7 @@ const MatrixTable = memo(function MatrixTable({
                         setMinConfidence(0);
                         setPaperFilter("all");
                       }}
-                      className="ml-1 font-bold text-pine-800 underline underline-offset-2"
+                      className="ml-1 font-medium text-pine underline underline-offset-2"
                     >
                       Reset
                     </button>
@@ -600,30 +560,28 @@ const MatrixTable = memo(function MatrixTable({
           {preparedEntries.map(({ paper, originalIndex, anchors, roles }) => (
             <article
               key={`${paper.filename}-mobile-${originalIndex}`}
-              className="content-auto rounded-2xl border border-pine-900/15 bg-white p-4 shadow-sm"
+              className="content-auto rounded-xl border border-hairline bg-surface p-4 shadow-card"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="tabular rounded-md bg-pine-950 px-2 py-0.5 font-mono text-xs font-bold text-white">
+                <span className="tabular rounded-md bg-pine px-2 py-0.5 font-mono text-xs font-medium text-surface">
                   #{originalIndex + 1}
                 </span>
                 <LanguageBadge language={paper.language} />
               </div>
-              <h3 className="mt-2.5 overflow-wrap-anywhere font-display text-lg font-bold leading-snug text-pine-950">
+              <h3 className="mt-2.5 overflow-wrap-anywhere font-display text-lg font-medium leading-snug text-ink">
                 {paper.title || paper.filename}
               </h3>
-              <p className="mt-1 overflow-wrap-anywhere text-xs text-pine-900/75">
+              <p className="mt-1 overflow-wrap-anywhere text-xs text-secondary">
                 {paper.authors || "Unknown author"} ({paper.year || "—"})
               </p>
               {paper.doi ? (
-                <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-pine-800">
+                <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-pine">
                   DOI: {paper.doi}
                 </p>
               ) : null}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <PaperMeta paper={paper} />
-                <span className="pill tabular bg-pine-50 font-mono text-[11px] text-pine-900">
-                  {anchors}
-                </span>
+                <span className="folio-tag">{anchors}</span>
               </div>
               <div className="mt-4 space-y-4">
                 {ROLES.map((role) => {
@@ -631,10 +589,10 @@ const MatrixTable = memo(function MatrixTable({
                   return (
                     <div key={role.key}>
                       <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <h4 className="text-xs font-extrabold uppercase tracking-[0.12em] text-pine-900">
+                        <h4 className="font-mono text-xs font-medium uppercase tracking-wider text-secondary">
                           {role.label}
                         </h4>
-                        <span className="tabular text-xs font-medium text-pine-900/65">
+                        <span className="tabular font-mono text-xs text-muted">
                           {cells.length}
                         </span>
                       </div>
@@ -660,7 +618,7 @@ const MatrixTable = memo(function MatrixTable({
             </article>
           ))}
           {!preparedEntries.length && (
-            <div className="rounded-2xl border border-pine-900/15 bg-white p-6 text-center text-sm text-pine-900/75">
+            <div className="rounded-xl border border-hairline bg-surface p-6 text-center text-sm text-secondary">
               No matches.{" "}
               <button
                 type="button"
@@ -669,7 +627,7 @@ const MatrixTable = memo(function MatrixTable({
                   setMinConfidence(0);
                   setPaperFilter("all");
                 }}
-                className="font-bold text-pine-800 underline underline-offset-2"
+                className="font-medium text-pine underline underline-offset-2"
               >
                 Reset
               </button>
@@ -678,19 +636,19 @@ const MatrixTable = memo(function MatrixTable({
         </div>
 
         {/* Compact legend */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-pine-900/15 bg-pine-50/75 px-4 py-3 sm:px-5">
-          <span className="font-mono text-xs font-semibold text-pine-900/75">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-raised/70 px-4 py-3 sm:px-5">
+          <span className="font-mono text-xs text-secondary">
             [Hal. X] = exact PDF page anchor
           </span>
-          <div className="tabular flex flex-wrap items-center gap-3 text-xs font-bold text-pine-900/80">
+          <div className="tabular flex flex-wrap items-center gap-3 font-mono text-xs text-secondary">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-pine-600" aria-hidden="true" /> ≥75% High
+              <span className="h-2 w-2 rounded-full bg-positive" aria-hidden="true" /> ≥75% High
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" /> 50–74% Mid
+              <span className="h-2 w-2 rounded-full bg-caution" aria-hidden="true" /> 50–74% Mid
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-slate-500" aria-hidden="true" /> &lt;50% Low
+              <span className="h-2 w-2 rounded-full bg-muted" aria-hidden="true" /> &lt;50% Low
             </span>
           </div>
         </div>
@@ -700,11 +658,3 @@ const MatrixTable = memo(function MatrixTable({
 });
 
 export default MatrixTable;
-
-function DownloadIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}

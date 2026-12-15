@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, MessageCircle, X } from "lucide-react";
 import {
   ApiError,
   formatIDR,
@@ -84,50 +85,46 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
       aria-labelledby="paywall-title"
     >
       <div
-        className="animate-backdrop-in absolute inset-0 bg-pine-950/70 backdrop-blur-sm"
+        className="animate-backdrop-in absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         aria-hidden="true"
         onClick={onClose}
       />
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="animate-modal-in relative z-10 max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-pine-900/15 bg-paper shadow-lift focus:outline-none sm:max-h-[calc(100dvh-3rem)] sm:rounded-3xl"
+        className="animate-modal-in relative z-10 max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-hairline bg-surface shadow-modal focus:outline-none sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-pine-900/15 bg-paper/95 px-5 py-4 backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-5 py-4 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 id="paywall-title" className="font-display text-xl font-bold text-pine-950 sm:text-2xl">
+            <h2 id="paywall-title" className="font-display text-xl font-medium text-ink sm:text-2xl">
               Paket {pack.credits} PDF · {formatIDR(pack.price_idr)}
             </h2>
             {balance ? (
-              <span className="pill tabular bg-pine-50 text-pine-900">
-                {balance.total_remaining} PDF tersisa
+              <span className="rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-xs text-secondary tabular">
+                {balance.total_remaining} PDF left
               </span>
             ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-pine-900/70 transition-colors hover:bg-pine-900/10 hover:text-pine-950"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 ease-archival hover:bg-raised hover:text-ink"
             aria-label="Close"
           >
-            <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden="true">
-              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-            </svg>
+            <X size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
         {success ? (
           <div className="p-6 text-center sm:p-8" aria-live="polite">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-pine-100 text-pine-700">
-              <svg viewBox="0 0 24 24" className="h-7 w-7" fill="currentColor" aria-hidden="true">
-                <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.7 7.7a1 1 0 0 0-1.4-1.4L11 12.6l-2.3-2.3a1 1 0 0 0-1.4 1.4l3 3a1 1 0 0 0 1.4 0l5-5Z" />
-              </svg>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-positive-soft text-positive">
+              <CheckCircle2 size={24} strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <h3 className="mt-4 font-display text-2xl font-bold text-pine-950">
+            <h3 className="mt-4 font-display text-2xl font-medium text-ink">
               +{pack.credits} PDF Aktif
             </h3>
-            <p className="mt-1.5 text-sm text-pine-900/75">
-              Total kuota: <strong className="tabular font-bold text-pine-950">{success.balance.total_remaining} PDF</strong>
+            <p className="mt-1.5 text-sm text-secondary">
+              Total kuota: <strong className="font-mono font-medium text-ink tabular">{success.balance.total_remaining} PDF</strong>
             </p>
             <button type="button" onClick={onClose} className="btn-primary mt-6 w-full sm:w-auto">
               Lanjut Analisis
@@ -135,12 +132,12 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
           </div>
         ) : (
           <div className="grid gap-0 md:grid-cols-[260px_1fr]">
-            <div className="border-b border-pine-900/15 bg-white p-5 md:border-b-0 md:border-r">
-              <div className="rounded-2xl border border-pine-900/15 bg-paper p-2.5">
+            <div className="border-b border-hairline bg-canvas p-5 md:border-b-0 md:border-r">
+              <div className="rounded-xl border border-hairline bg-surface p-2.5">
                 {qrFailed ? (
-                  <div className="flex aspect-square flex-col items-center justify-center rounded-xl border border-dashed border-pine-900/25 bg-pine-50 p-4 text-center">
-                    <span className="font-display text-3xl font-bold text-pine-900">QRIS</span>
-                    <p className="mt-2 text-xs text-pine-900/75">Hubungi WhatsApp admin</p>
+                  <div className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-hairline-strong bg-raised/50 p-4 text-center">
+                    <span className="font-display text-2xl font-medium text-ink">QRIS</span>
+                    <p className="mt-2 text-xs text-secondary">Hubungi WhatsApp admin</p>
                   </div>
                 ) : (
                   <img
@@ -148,31 +145,30 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                     alt={`QRIS ${formatIDR(pack.price_idr)}`}
                     width={220}
                     height={220}
-                    className="aspect-square w-full rounded-xl bg-white object-contain"
+                    className="aspect-square w-full rounded-lg bg-white object-contain"
                     onError={() => setQrFailed(true)}
                   />
                 )}
               </div>
               <div className="mt-3.5 flex items-baseline justify-between gap-2">
-                <p className="tabular font-display text-2xl font-bold text-pine-950">
+                <p className="font-display text-2xl font-medium text-ink tabular">
                   {formatIDR(pack.price_idr)}
                 </p>
-                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
-                  {pack.credits} PDF · sekali bayar
+                <span className="rounded-md bg-pine-soft px-2 py-0.5 font-mono text-xs font-medium text-pine">
+                  {pack.credits} PDF
                 </span>
               </div>
             </div>
 
             <div className="p-5 sm:p-6">
-              {/* Compact 3-step indicator (flat, no nested cards) */}
-              <ol className="flex items-center justify-between gap-2 border-b border-pine-900/10 pb-4 text-xs font-bold text-pine-950">
+              <ol className="flex items-center justify-between gap-2 border-b border-hairline pb-4 text-xs font-medium text-ink">
                 {[
                   ["1", "Scan QRIS"],
                   ["2", "Bukti via WA"],
                   ["3", "Redeem Code"],
                 ].map(([num, label]) => (
                   <li key={num} className="flex items-center gap-1.5">
-                    <span className="tabular flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pine-800 text-[11px] font-extrabold text-white">
+                    <span className="tabular flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pine font-mono text-[11px] font-medium text-surface">
                       {num}
                     </span>
                     <span>{label}</span>
@@ -184,26 +180,24 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 href={whatsappLink(pack.wa_number, waMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-accent mt-4 w-full"
+                className="btn-secondary mt-4 w-full border-pine/30 text-pine hover:bg-pine-soft"
               >
-                <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true">
-                  <path d="M12.04 2a9.9 9.9 0 0 0-8.4 15.15L2 22l4.98-1.6A9.9 9.9 0 1 0 12.04 2Zm0 1.8a8.1 8.1 0 1 1-4.12 15.06l-.3-.18-2.95.95.96-2.87-.2-.3A8.1 8.1 0 0 1 12.04 3.8Zm-3.6 4.1c-.18 0-.47.07-.72.34-.25.27-.95.93-.95 2.27 0 1.34.97 2.63 1.1 2.81.14.18 1.87 2.98 4.6 4.06 2.27.9 2.73.72 3.22.67.5-.05 1.6-.65 1.82-1.28.22-.63.22-1.17.16-1.28-.07-.11-.25-.18-.52-.31-.27-.14-1.6-.79-1.85-.88-.25-.09-.43-.14-.61.13-.18.27-.7.88-.86 1.06-.16.18-.31.2-.58.07-.27-.14-1.14-.42-2.17-1.34-.8-.72-1.34-1.6-1.5-1.87-.16-.27-.02-.42.12-.55.12-.12.27-.31.4-.47.14-.16.18-.27.27-.45.09-.18.05-.34-.02-.47-.07-.14-.61-1.47-.84-2.01-.22-.53-.44-.46-.61-.47h-.45Z" />
-                </svg>
+                <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />
                 Konfirmasi WhatsApp
               </a>
 
-              <form onSubmit={submit} className="mt-5 space-y-3 border-t border-pine-900/15 pt-4">
+              <form onSubmit={submit} className="mt-5 space-y-3 border-t border-hairline pt-4">
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label htmlFor="access-code" className="label mb-0">
+                    <label htmlFor="access-code" className="field-label mb-0">
                       Access Code
                     </label>
-                    <span className="text-xs text-pine-900/65">Single-use · no expiry</span>
+                    <span className="font-mono text-[11px] text-muted">Single-use · no expiry</span>
                   </div>
                   <input
                     id="access-code"
                     name="access-code"
-                    className="input font-mono text-base uppercase tracking-[0.12em]"
+                    className="input-field font-mono text-base uppercase tracking-[0.12em]"
                     placeholder="SR-XXXX-XXXX"
                     autoComplete="off"
                     autoCapitalize="characters"
@@ -215,7 +209,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                   />
                 </div>
                 {error && (
-                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-900">
+                  <p role="alert" className="rounded-lg border border-danger/25 bg-danger-soft px-3.5 py-2 text-xs font-medium text-danger">
                     {error}
                   </p>
                 )}
@@ -231,8 +225,8 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
           </div>
         )}
 
-        <div className="border-t border-pine-900/15 bg-white/80 px-5 py-2.5 text-center">
-          <p className="text-xs text-pine-900/70">
+        <div className="border-t border-hairline bg-canvas px-5 py-2.5 text-center">
+          <p className="font-mono text-[11px] text-muted">
             Manual QRIS verification via WhatsApp · UU PDP No. 27/2022
           </p>
         </div>

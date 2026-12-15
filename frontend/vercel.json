@@ -34,7 +34,7 @@
       ]
     },
     {
-      "source": "/(og-card\\.png|og-card\\.svg|favicon\\.svg|qris-placeholder\\.svg)",
+      "source": "/(og-card\\.png|og-card\\.svg|favicon\\.svg|qris-placeholder\\.svg|hero-desk\\.jpg)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" }
       ]

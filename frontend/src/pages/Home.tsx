@@ -113,7 +113,7 @@ function HeroPreview() {
                 {index === 3 && (
                   <div className="mt-2 flex flex-wrap items-center gap-1">
                     <span className="rounded bg-pine-900 px-1.5 py-0.5 font-mono text-[8px] font-bold text-white">
-                      [p. 4]
+                      [Hal. 4]
                     </span>
                     <span className="rounded-full border border-pine-600/20 bg-white px-1.5 py-0.5 text-[8px] font-bold text-pine-700">
                       91% yakin
@@ -392,7 +392,7 @@ export default function Home() {
               ) : null}
             </button>
             <button type="button" onClick={() => setPrivacyOpen(true)} className="btn-ghost hidden px-3 py-2 text-[11px] sm:inline-flex">
-              Data saya
+              Privasi &amp; Hapus Data
             </button>
           </div>
         </div>
@@ -401,7 +401,8 @@ export default function Home() {
       {backendIssue && (
         <div className="border-b border-amber-600/20 bg-amber-50">
           <div className="container-page py-2 text-center text-[11px] font-semibold text-amber-900">
-            Server API belum terhubung. Jika memakai Docker, pastikan backend berjalan di port 8000.
+            Server API belum terhubung. Pastikan layanan backend aktif dan variabel{" "}
+            <code className="font-mono">VITE_API_BASE_URL</code> sudah dikonfigurasi.
           </div>
         </div>
       )}
@@ -680,6 +681,9 @@ export default function Home() {
                     <button type="button" onClick={() => handleExport("docx")} className="btn-ghost px-3 py-2 text-[11px]" disabled={exporting !== null}>
                       {exporting === "docx" ? "Menyiapkan…" : "Unduh .docx"}
                     </button>
+                    <button type="button" onClick={() => setPrivacyOpen(true)} className="btn-ghost border-red-200 px-3 py-2 text-[11px] text-red-700 hover:bg-red-50">
+                      Hapus Data
+                    </button>
                   </div>
                 </div>
               )}
@@ -711,7 +715,7 @@ export default function Home() {
               {[
                 {
                   title: "Setiap sel punya alamat",
-                  body: "Kalimat verbatim + penanda [p. X] + skor keyakinan. Tanpa parafrase, tanpa sitasi karangan.",
+                  body: "Kalimat verbatim + penanda [Hal. X] + skor keyakinan. Tanpa parafrase, tanpa sitasi karangan.",
                   icon: (
                     <path d="M6 3.75h8.25L18 7.5v12.75H6V3.75Zm8 0V7.5h4M9 11h6M9 14h6M9 17h3.5" />
                   ),
@@ -747,7 +751,7 @@ export default function Home() {
               {[
                 ["01", "Unggah batch", "Pilih hingga 10 PDF. Centang persetujuan UU PDP. Dua PDF pertama gratis."],
                 ["02", "Saring kalimat", "Ekstraksi teks + pemisahan kalimat + klasifikasi 5 peran retoris secara lokal."],
-                ["03", "Verifikasi & ekspor", "Buka halaman [p. X], cek kutipan, lalu unduh matriks .xlsx atau .docx."],
+                ["03", "Verifikasi & ekspor", "Buka halaman [Hal. X], cek kutipan, lalu unduh matriks .xlsx atau .docx."],
               ].map(([number, title, body]) => (
                 <div key={number} className="flex gap-3">
                   <span className="font-display text-2xl font-bold text-pine-300">{number}</span>

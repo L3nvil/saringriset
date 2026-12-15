@@ -202,10 +202,17 @@ function headersFor(options: RequestOptions): Headers {
   return headers;
 }
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_BASE}${path}`;
+}
+
 async function rawRequest(path: string, options: RequestOptions = {}): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(path, { ...options, headers: headersFor(options) });
+    response = await fetch(apiUrl(path), { ...options, headers: headersFor(options) });
   } catch {
     throw new ApiError(
       "Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.",
@@ -233,7 +240,9 @@ export function getCredits(): Promise<CreditsResponse> {
 export function analyzePdfs(files: File[], consent: boolean): Promise<AnalyzeResponse> {
   const form = new FormData();
   files.forEach((file) => form.append("files", file, file.name));
-  form.append("consent", consent ? "true" : "false");
+  const value = consent ? "true" : "false";
+  form.append("consent", value);
+  form.append("consent_accepted", value);
   return api<AnalyzeResponse>("/api/analyze", {
     method: "POST",
     body: form,
@@ -273,7 +282,7 @@ export async function exportMatrix(
   jobId?: string,
 ): Promise<void> {
   const response = jobId
-    ? await rawRequest(`/api/jobs/${encodeURIComponent(jobId)}/export/${format}`)
+    ? await rawRequest(`/api/jobs/${encodeURIComponent(jobId)}/export?format=${format}`)
     : await rawRequest(`/api/export/${format}`, {
         method: "POST",
         body: JSON.stringify({ papers }),

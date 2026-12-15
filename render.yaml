@@ -1,0 +1,46 @@
+# Render Blueprint for SaringRiset AI Backend (FastAPI + SQLite + TF-IDF/SVM)
+# Deploy: Render Dashboard -> New -> Blueprint -> connect chandakapu/saringriset
+services:
+  - type: web
+    name: saringriset-ai-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile.backend
+    dockerContext: .
+    region: singapore
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: saringriset-sqlite
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_PATH
+        value: /app/data/saringriset.db
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_TOKEN_SECRET
+        generateValue: true
+      - key: SESSION_HASH_SALT
+        generateValue: true
+      - key: WA_NUMBER
+        value: "6281234567890"
+      - key: QRIS_IMAGE_URL
+        value: /qris-placeholder.svg
+      - key: PACK_PRICE_IDR
+        value: "15000"
+      - key: PACK_CREDITS
+        value: "10"
+      - key: FREE_PDF_LIMIT
+        value: "2"
+      - key: DATA_TTL_HOURS
+        value: "24"
+      - key: INFERENCE_TIER
+        value: auto
+      - key: CORS_ORIGINS
+        value: https://saringriset-ai.vercel.app,http://localhost:5173,http://localhost:8080
+      - key: CORS_ORIGIN_REGEX
+        value: https://.*\.vercel\.app

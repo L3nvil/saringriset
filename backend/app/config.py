@@ -146,6 +146,7 @@ class Settings:
         ).split(",")
         if origin.strip()
     ))
+    cors_origin_regex: str = field(default_factory=lambda: _env_str("CORS_ORIGIN_REGEX", ""))
     max_export_papers: int = 25
 
     # Derived ---------------------------------------------------------------

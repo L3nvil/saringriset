@@ -55,6 +55,7 @@ class DatasetSplit:
     sentences: list[str]
     labels: list[int]
     paper_ids: list[str] = field(default_factory=list)
+    confidences: list[float] | None = None
 
     def __len__(self) -> int:
         return len(self.sentences)
@@ -64,6 +65,20 @@ class DatasetSplit:
         for label in self.labels:
             counts[ROLES[label]] += 1
         return counts
+
+
+def assert_no_doc_leakage(bundle: DatasetBundle) -> None:
+    """Verify train/dev/test document IDs are strictly pairwise disjoint."""
+    train_ids = set(bundle.train.paper_ids)
+    dev_ids = set(bundle.dev.paper_ids)
+    test_ids = set(bundle.test.paper_ids)
+    if train_ids & dev_ids or train_ids & test_ids or dev_ids & test_ids:
+        raise ValueError(
+            f"Document leakage detected in {bundle.name}: "
+            f"train∩dev={len(train_ids & dev_ids)}, "
+            f"train∩test={len(train_ids & test_ids)}, "
+            f"dev∩test={len(dev_ids & test_ids)}"
+        )
 
 
 @dataclass
@@ -175,6 +190,8 @@ def parse_csabstruct_file(path: Path) -> DatasetSplit:
     sentences: list[str] = []
     labels: list[int] = []
     paper_ids: list[str] = []
+    confidences: list[float] = []
+    has_confs = False
     with path.open("r", encoding="utf-8", errors="replace") as handle:
         for record_index, line in enumerate(handle):
             line = line.strip()
@@ -184,7 +201,15 @@ def parse_csabstruct_file(path: Path) -> DatasetSplit:
             # The distributed CSAbstruct files repeat abstract_id=0 for every
             # record, so use a per-file record index as the document key.
             record_id = f"{path.stem}:{record_index}"
-            for sentence, raw_label in zip(record.get("sentences", []), record.get("labels", [])):
+            raw_sents = record.get("sentences", [])
+            raw_labels = record.get("labels", [])
+            raw_confs = record.get("confs")
+            if isinstance(raw_confs, list) and len(raw_confs) == len(raw_sents):
+                has_confs = True
+                confs_iter = raw_confs
+            else:
+                confs_iter = [1.0] * len(raw_sents)
+            for sentence, raw_label, raw_conf in zip(raw_sents, raw_labels, confs_iter):
                 role = CSABSTRUCT_LABELS.get(str(raw_label).strip().lower())
                 sentence = str(sentence).strip()
                 if role is None or not sentence:
@@ -192,7 +217,13 @@ def parse_csabstruct_file(path: Path) -> DatasetSplit:
                 sentences.append(sentence)
                 labels.append(ROLE_INDEX[role])
                 paper_ids.append(record_id)
-    return DatasetSplit(sentences=sentences, labels=labels, paper_ids=paper_ids)
+                confidences.append(float(raw_conf))
+    return DatasetSplit(
+        sentences=sentences,
+        labels=labels,
+        paper_ids=paper_ids,
+        confidences=confidences if has_confs else None,
+    )
 
 
 def load_pubmed(data_dir: Path, download: bool = True, limit: int | None = None, seed: int = 42) -> DatasetBundle:
@@ -247,6 +278,7 @@ def _maybe_limit(bundle: DatasetBundle, limit: int | None, seed: int) -> Dataset
                 sentences=[split.sentences[i] for i in selected],
                 labels=[split.labels[i] for i in selected],
                 paper_ids=[split.paper_ids[i] for i in selected],
+                confidences=[split.confidences[i] for i in selected] if split.confidences is not None else None,
             ),
         )
     return bundle

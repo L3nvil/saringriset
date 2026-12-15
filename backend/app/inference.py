@@ -93,25 +93,26 @@ _CUES: dict[str, list[tuple[str, float]]] = {
         (r"\b(we|this study|the present study|the current study)\s+(aimed|aims|sought|seek|set out|was designed|were designed)\b", 3.4),
         (r"\b(the (aim|objective|purpose|goal) of (this|the present|the current) (study|research|paper|work))\b", 3.4),
         (r"\b(to (evaluate|investigate|assess|examine|determine|explore|compare|identify|analyze|analyse))\b", 1.5),
-        (r"\b(tujuan|bertujuan|penelitian ini (bertujuan|dilakukan)|menganalisis|mengetahui|mengidentifikasi|mengevaluasi)\b", 2.6),
+        (r"\b(penelitian ini (bertujuan|dilakukan untuk|dirancang untuk)|tujuan (khusus )?(penelitian|studi|kajian) ini)\b", 3.4),
+        (r"\b(tujuan|bertujuan|rumusan masalah|menganalisis|mengetahui|mengidentifikasi|mengevaluasi)\b", 2.4),
         (r"\b(we (report|present|describe|propose|introduce)|herein,? we)\b", 1.9),
     ],
     "METHODS": [
         (r"\b(we|they)\s+(conducted|performed|used|recruited|randomi[sz]ed|administered|collected|measured|analy[sz]ed|interviewed|surveyed)\b", 2.8),
         (r"\b(participants|patients|subjects|respondents|sample|sampling|inclusion|exclusion|questionnaire|survey|interviews?|randomi[sz]ed controlled|trial|cohort|cross-sectional|data (were|was) collected)\b", 1.8),
         (r"\b(method(s|ology)?|procedure|instrument|measurement|statistical analysis|regression|chi-square|t-test|anova)\b", 1.5),
-        (r"\b(metode|desain|rancangan|populasi|sampel|teknik (sampling|pengambilan)|instrumen|kuesioner|wawancara|observasi|dokumentasi|dianalisis|uji (statistik|validitas|reliabilitas)|pengumpulan data)\b", 2.0),
+        (r"\b(metode|metodologi|desain|rancangan|pendekatan (kuantitatif|kualitatif)|populasi|sampel|teknik (sampling|pengambilan)|instrumen|kuesioner|wawancara|observasi|dokumentasi|dianalisis|uji (statistik|validitas|reliabilitas|t|chi-square|regresi|korelasi)|pengumpulan data)\b", 2.2),
     ],
     "RESULTS": [
         (r"\b(results? (show|showed|indicate|indicated|suggest|suggested|reveal|revealed)|we (found|observed|identified)|was (significantly|found)|were (significantly|found))\b", 3.0),
         (r"\b(significant(ly)?|p\s*[<=>]\s*0?\.\d+|95%?\s*(ci|confidence interval)|odds ratio|hazard ratio|mean|median|percentage|increased|decreased|higher|lower)\b", 2.0),
-        (r"\b(hasil|menunjukkan|diperoleh|ditemukan|terdapat (perbedaan|hubungan|pengaruh)|signifikan|sebesar|meningkat|menurun|lebih tinggi|lebih rendah|rerata|persentase)\b", 2.3),
-        (r"\b(table\s+\d|figure\s+\d|as shown in)\b", 1.0),
+        (r"\b(hasil( penelitian)?|menunjukkan|diperoleh( nilai)?|ditemukan|terdapat (perbedaan|hubungan|pengaruh)|berpengaruh signifikan|signifikan|sebesar|meningkat|menurun|lebih tinggi|lebih rendah|rerata|persentase)\b", 2.4),
+        (r"\b(table\s+\d|figure\s+\d|tabel\s+\d|gambar\s+\d|as shown in)\b", 1.0),
     ],
     "CONCLUSIONS": [
         (r"\b(in conclusion|we conclude|conclusions?|these findings|our findings|this study (shows|demonstrates|suggests)|taken together)\b", 3.0),
         (r"\b(implications?|future (research|studies)|further (research|studies)|we recommend|should be (considered|addressed)|limitations?)\b", 2.0),
-        (r"\b(kesimpulan|disimpulkan|dapat disimpulkan|implikasi|saran|rekomendasi|keterbatasan|penelitian (selanjutnya|lanjutan)|hendaknya|sebaiknya)\b", 2.7),
+        (r"\b(kesimpulan|simpulan|disimpulkan|dapat disimpulkan|penelitian ini menyimpulkan|implikasi|saran|rekomendasi|keterbatasan|kekurangan|penelitian (selanjutnya|lanjutan|mendatang)|hendaknya|sebaiknya)\b", 2.8),
     ],
 }
 _COMPILED_CUES = {
@@ -148,11 +149,17 @@ class HeuristicClassifier:
     name = "heuristic-en-id"
     languages = {"en", "id"}
 
-    def predict_proba(self, sentences: Sequence[str], language: str = "en") -> np.ndarray:
+    def predict_proba(
+        self,
+        sentences: Sequence[str],
+        language: str = "en",
+        sections: Sequence[str | None] | None = None,
+    ) -> np.ndarray:
         if not sentences:
             return np.zeros((0, len(ROLES)))
         n = len(sentences)
         scores = np.zeros((n, len(ROLES)), dtype=np.float64)
+        section_bonus = 2.3 if language == "id" else 1.6
         for index, sentence in enumerate(sentences):
             for role_index, role in enumerate(ROLES):
                 score = 0.0
@@ -160,6 +167,10 @@ class HeuristicClassifier:
                     if regex.search(sentence):
                         score += weight
                 scores[index, role_index] = score
+            if sections is not None and index < len(sections):
+                sec = sections[index]
+                if sec in _ROLE_INDEX:
+                    scores[index, _ROLE_INDEX[sec]] += section_bonus
             position = index / max(n - 1, 1)
             scores[index] += _POSITION_PRIORS[_position_bucket(position)]
             # Short fragments are more likely headings/methods labels than
@@ -361,23 +372,38 @@ class InferenceEngine:
             "load_errors": self.load_errors,
         }
 
-    def predict_proba(self, sentences: Sequence[str], language: str = "en") -> tuple[np.ndarray, str]:
+    def predict_proba(
+        self,
+        sentences: Sequence[str],
+        language: str = "en",
+        sections: Sequence[str | None] | None = None,
+    ) -> tuple[np.ndarray, str]:
         errors: list[str] = []
         for tier in self.tiers:
             if language not in getattr(tier.classifier, "languages", {"en", "id"}):
                 continue
             try:
-                return tier.classifier.predict_proba(sentences, language=language), tier.name
+                if isinstance(tier.classifier, HeuristicClassifier):
+                    return tier.classifier.predict_proba(sentences, language=language, sections=sections), tier.name
+                probs = tier.classifier.predict_proba(sentences, language=language)
+                # For Indonesian TF-IDF models, blend section-header signals if present.
+                if language == "id" and sections and any(sections):
+                    heuristic_probs = HeuristicClassifier().predict_proba(
+                        sentences, language="id", sections=sections
+                    )
+                    probs = 0.55 * probs + 0.45 * heuristic_probs
+                return probs, tier.name
             except Exception as exc:  # pragma: no cover - runtime fallback
                 errors.append(f"{tier.name}: {exc}")
                 continue
         fallback = HeuristicClassifier()
-        return fallback.predict_proba(sentences, language=language), "heuristic-en-id"
+        return fallback.predict_proba(sentences, language=language, sections=sections), "heuristic-en-id"
 
     def classify_paper(self, parsed: ParsedPaper, top_k: int | None = None) -> dict[str, Any]:
         top_k = top_k or settings.top_sentences_per_role
         texts = [sentence.text for sentence in parsed.sentences]
-        probabilities, tier_name = self.predict_proba(texts, language=parsed.language)
+        sections = [sentence.section for sentence in parsed.sentences]
+        probabilities, tier_name = self.predict_proba(texts, language=parsed.language, sections=sections)
 
         # Greedy assignment: each source sentence can appear in at most one
         # role cell, keeping the matrix non-redundant and auditable.

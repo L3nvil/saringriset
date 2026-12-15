@@ -99,18 +99,44 @@ _REFERENCE_HEADING = re.compile(
     re.IGNORECASE,
 )
 
+_HEADING_PREFIX = r"^\s*(?:(?:\d+(?:\.\d+)*|[IVX]+|[A-Z])\.?\s+)?"
+
 _SECTION_HEADING = re.compile(
-    r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?("
-    r"abstract|abstrak|introduction|pendahuluan|background|latar belakang|"
-    r"objectives?|tujuan|aims?|methods?|materials? and methods?|methodology|"
-    r"metode|metodologi|bahan dan metode|results?|findings|hasil|"
-    r"discussion|diskusi|pembahasan|conclusions?|kesimpulan|"
-    r"discussion and conclusions?|diskusi dan kesimpulan|"
-    r"references?|bibliography|daftar pustaka|acknowledg(e)?ments?|"
-    r"limitations?|keterbatasan|keywords?|kata kunci"
+    _HEADING_PREFIX
+    + r"("
+    r"abstract|abstrak|introduction|pendahuluan|background|latar\s+belakang|"
+    r"tinjauan\s+pustaka|literature\s+review|"
+    r"objectives?|tujuan(?:\s+penelitian)?|aims?|rumusan\s+masalah|"
+    r"methods?|materials?\s+and\s+methods?|methodology|"
+    r"metode(?:\s+penelitian)?|metodologi(?:\s+penelitian)?|bahan\s+dan\s+metode|desain\s+penelitian|"
+    r"results?\s+and\s+discussion|hasil\s+dan\s+pembahasan|"
+    r"results?|findings|hasil(?:\s+penelitian)?|temuan|"
+    r"discussion\s+and\s+conclusions?|diskusi\s+dan\s+kesimpulan|pembahasan\s+dan\s+kesimpulan|"
+    r"discussion|diskusi|pembahasan|conclusions?|kesimpulan|simpulan|penutup|"
+    r"references?|bibliography|daftar\s+pustaka|acknowledg(e)?ments?|"
+    r"limitations?|keterbatasan|saran(?:\s+dan\s+rekomendasi)?|keywords?|kata\s+kunci"
     r")\s*:?\s*$",
     re.IGNORECASE,
 )
+
+_SECTION_ROLE_PATTERNS: list[tuple[re.Pattern[str], str | None]] = [
+    (re.compile(_HEADING_PREFIX + r"(abstract|abstrak|keywords?|kata\s+kunci|acknowledg(e)?ments?)\s*:?\s*$", re.I), None),
+    (re.compile(_HEADING_PREFIX + r"(introduction|pendahuluan|background|latar\s+belakang|tinjauan\s+pustaka|literature\s+review)\s*:?\s*$", re.I), "BACKGROUND"),
+    (re.compile(_HEADING_PREFIX + r"(objectives?|tujuan(?:\s+penelitian)?|aims?|rumusan\s+masalah)\s*:?\s*$", re.I), "OBJECTIVE"),
+    (re.compile(_HEADING_PREFIX + r"(methods?|materials?\s+and\s+methods?|methodology|metode(?:\s+penelitian)?|metodologi(?:\s+penelitian)?|bahan\s+dan\s+metode|desain\s+penelitian)\s*:?\s*$", re.I), "METHODS"),
+    (re.compile(_HEADING_PREFIX + r"(results?\s+and\s+discussion|hasil\s+dan\s+pembahasan|results?|findings|hasil(?:\s+penelitian)?|temuan)\s*:?\s*$", re.I), "RESULTS"),
+    (re.compile(_HEADING_PREFIX + r"(discussion\s+and\s+conclusions?|diskusi\s+dan\s+kesimpulan|pembahasan\s+dan\s+kesimpulan|conclusions?|kesimpulan|simpulan|penutup|discussion|diskusi|pembahasan|limitations?|keterbatasan|saran(?:\s+dan\s+rekomendasi)?)\s*:?\s*$", re.I), "CONCLUSIONS"),
+]
+
+
+def _heading_role(line: str) -> tuple[bool, str | None]:
+    """Return ``(is_section_heading, rhetorical_role_or_none)`` for a line."""
+    if not _SECTION_HEADING.match(line):
+        return False, None
+    for pattern, role in _SECTION_ROLE_PATTERNS:
+        if pattern.match(line):
+            return True, role
+    return True, None
 
 _EN_STOPWORDS = {
     "the", "and", "of", "to", "in", "a", "is", "that", "for", "on", "with", "as",
@@ -138,13 +164,17 @@ class ParsedSentence:
     index: int
     char_start: int
     char_end: int
+    section: str | None = None
 
     def as_dict(self) -> dict:
-        return {
+        payload = {
             "text": self.text,
             "page": self.page,
             "index": self.index,
         }
+        if self.section:
+            payload["section"] = self.section
+        return payload
 
 
 @dataclass
@@ -183,6 +213,61 @@ class ParsedPaper:
         }
 
 
+def _normalize_chunk(text: str) -> str:
+    text = re.sub(r"([A-Za-z])-\s*\n\s*([a-z])", r"\1\2", text)
+    text = re.sub(r"\s*\n\s*", " ", text)
+    text = re.sub(r"[ \t\f\v]+", " ", text)
+    return text.strip()
+
+
+def _normalize_page_with_sections(
+    text: str, initial_section: str | None = None
+) -> tuple[str, list[tuple[int, int, str | None]], str | None]:
+    """Normalise a page while recording character spans for active section headers."""
+    if not text:
+        return "", [], initial_section
+    cleaned = unicodedata.normalize("NFKC", text).translate(_TRANSLATE)
+    cleaned = cleaned.replace("\r\n", "\n").replace("\r", "\n")
+    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", cleaned)
+
+    current_section = initial_section
+    segments: list[tuple[str, str | None]] = []
+    buffer: list[str] = []
+    for line in cleaned.splitlines():
+        is_heading, role = _heading_role(line)
+        if is_heading:
+            chunk = _normalize_chunk("\n".join(buffer))
+            if chunk:
+                segments.append((chunk, current_section))
+            buffer = []
+            current_section = role
+        else:
+            buffer.append(line)
+    tail = _normalize_chunk("\n".join(buffer))
+    if tail:
+        segments.append((tail, current_section))
+
+    parts: list[str] = []
+    spans: list[tuple[int, int, str | None]] = []
+    cursor = 0
+    for chunk, section in segments:
+        if parts:
+            cursor += 1  # joining single space
+        start = cursor
+        end = start + len(chunk)
+        parts.append(chunk)
+        spans.append((start, end, section))
+        cursor = end
+    return " ".join(parts), spans, current_section
+
+
+def _section_at(offset: int, spans: list[tuple[int, int, str | None]]) -> str | None:
+    for start, end, section in spans:
+        if start <= offset < end:
+            return section
+    return spans[-1][2] if spans else None
+
+
 def normalize_text(text: str) -> str:
     """Normalise PDF whitespace without rewriting words.
 
@@ -191,20 +276,8 @@ def normalize_text(text: str) -> str:
     heading is not glued onto the first sentence of its section.  No words are
     added, removed or reordered inside the sentences themselves.
     """
-    if not text:
-        return ""
-    text = unicodedata.normalize("NFKC", text).translate(_TRANSLATE)
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", " ", text)
-    # Drop standalone headings and running headers such as "2. Methods".
-    kept_lines = [line for line in text.splitlines() if not _SECTION_HEADING.match(line)]
-    text = "\n".join(kept_lines)
-    # Join words split by a hyphen at a line break: "random-\nized" -> "randomized".
-    text = re.sub(r"([A-Za-z])-\s*\n\s*([a-z])", r"\1\2", text)
-    # Join other wrapped lines; keep paragraph breaks as a single space too.
-    text = re.sub(r"\s*\n\s*", " ", text)
-    text = re.sub(r"[ \t\f\v]+", " ", text)
-    return text.strip()
+    normalised, _, _ = _normalize_page_with_sections(text)
+    return normalised
 
 
 def _trim_front_matter(raw_pages: list[str]) -> list[str]:
@@ -454,7 +527,13 @@ def parse_pdf_bytes(
         )
         raw_pages = raw_pages[:reference_start]
 
-    pages = [normalize_text(text) for text in raw_pages]
+    pages: list[str] = []
+    page_section_spans: list[list[tuple[int, int, str | None]]] = []
+    active_section: str | None = None
+    for raw_page in raw_pages:
+        normalised_page, spans, active_section = _normalize_page_with_sections(raw_page, active_section)
+        pages.append(normalised_page)
+        page_section_spans.append(spans)
     page_hashes = [hashlib.sha256(text.encode("utf-8")).hexdigest()[:16] for text in pages]
     if not any(pages):
         raise PDFParseError(
@@ -463,16 +542,17 @@ def parse_pdf_bytes(
         )
 
     sentences: list[ParsedSentence] = []
-    for page_number, page_text in enumerate(pages, start=1):
-        sentences.extend(
-            split_sentences(
-                page_text,
-                page=page_number,
-                start_index=len(sentences),
-                min_chars=min_sentence_chars,
-                max_chars=max_sentence_chars,
-            )
+    for page_number, (page_text, spans) in enumerate(zip(pages, page_section_spans), start=1):
+        page_sentences = split_sentences(
+            page_text,
+            page=page_number,
+            start_index=len(sentences),
+            min_chars=min_sentence_chars,
+            max_chars=max_sentence_chars,
         )
+        for sentence in page_sentences:
+            sentence.section = _section_at(sentence.char_start, spans)
+        sentences.extend(page_sentences)
     if not sentences:
         raise PDFParseError(
             "Tidak ada kalimat utuh yang bisa diekstrak. Pastikan PDF berisi teks artikel, bukan gambar."

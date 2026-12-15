@@ -119,11 +119,12 @@ def _export_response(content: bytes, fmt: str) -> Response:
 async def analyze_pdfs(
     files: list[UploadFile] = File(..., description="Satu atau lebih PDF"),
     consent: bool = Form(False),
+    consent_accepted: bool = Form(False),
     session_id: str = Depends(get_session_id),
     x_consent_version: str | None = Header(default=None, alias="X-Consent-Version"),
 ) -> JSONResponse:
     started = time.perf_counter()
-    if not consent:
+    if not (consent or consent_accepted):
         raise HTTPException(
             status_code=400,
             detail=error_detail(
@@ -180,7 +181,11 @@ async def analyze_pdfs(
                 )
                 continue
 
-            paper = await run_in_threadpool(_classify_one, data, filename)
+            try:
+                paper = await run_in_threadpool(_classify_one, data, filename)
+            finally:
+                # Immediately drop raw PDF bytes from memory after extraction (UU PDP minimization).
+                data = b""
             # Spend only after successful parsing and classification.  The
             # atomic update prevents two tabs from spending the same credit.
             new_balance = database.consume_credit(session_id)

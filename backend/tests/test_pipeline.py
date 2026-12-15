@@ -176,6 +176,47 @@ def test_bundled_pubmed_artifact_is_compatible(parsed_sample):
     assert classifier.uses_structured_features is True
 
 
+def test_onnx_scibert_artifact_is_compatible(parsed_sample):
+    import pytest
+
+    from app.config import settings
+
+    artifact = settings.artifacts_dir / "scibert_int8.onnx"
+    if not artifact.exists():
+        pytest.skip("SciBERT INT8 ONNX bundle not present in this environment")
+    from app.inference import OnnxSciBertClassifier
+
+    classifier = OnnxSciBertClassifier(artifact)
+    probabilities = classifier.predict_proba([sentence.text for sentence in parsed_sample.sentences])
+    assert probabilities.shape == (len(parsed_sample.sentences), len(ROLES))
+    assert np.all(probabilities >= 0)
+    assert np.allclose(probabilities.sum(axis=1), 1.0, atol=1e-6)
+
+
+def test_indonesian_section_headers_guide_classification(indonesian_pdf):
+    parsed = parse_pdf_bytes(indonesian_pdf.read_bytes(), indonesian_pdf.name)
+    sections = {sentence.section for sentence in parsed.sentences if sentence.section}
+    assert {"METHODS", "RESULTS", "CONCLUSIONS"}.issubset(sections)
+
+    # Cue-sparse Indonesian sentences should still map accurately via section headers.
+    classifier = HeuristicClassifier()
+    neutral = [
+        "Fenomena urbanisasi di pulau Jawa berlangsung cepat selama dua dekade terakhir.",
+        "Pengamatan lapangan dilaksanakan di enam kecamatan selama empat bulan.",
+        "Angka rata-rata pada kelompok perlakuan mencapai 74,2 poin dibanding 61,0 poin.",
+        "Kebijakan tata ruang kota perlu memperhatikan daya dukung lingkungan setempat.",
+    ]
+    probs = classifier.predict_proba(
+        neutral,
+        language="id",
+        sections=["BACKGROUND", "METHODS", "RESULTS", "CONCLUSIONS"],
+    )
+    assert probs[0].argmax() == ROLES.index("BACKGROUND")
+    assert probs[1].argmax() == ROLES.index("METHODS")
+    assert probs[2].argmax() == ROLES.index("RESULTS")
+    assert probs[3].argmax() == ROLES.index("CONCLUSIONS")
+
+
 # ---------------------------------------------------------------------------
 # Analyze API
 # ---------------------------------------------------------------------------
@@ -183,6 +224,27 @@ def test_analyze_requires_consent(client, sample_pdf):
     response = upload_files(client, [sample_pdf], _new_session(), consent=False)
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "CONSENT_REQUIRED"
+
+
+def test_analyze_supports_consent_accepted_field(client, sample_pdf):
+    session_id = _new_session()
+    rejected = client.post(
+        "/api/analyze",
+        headers=session_headers(session_id),
+        files=[("files", (sample_pdf.name, sample_pdf.read_bytes(), "application/pdf"))],
+        data={"consent_accepted": "false"},
+    )
+    assert rejected.status_code == 400
+    assert rejected.json()["detail"]["code"] == "CONSENT_REQUIRED"
+
+    accepted = client.post(
+        "/api/analyze",
+        headers=session_headers(session_id),
+        files=[("files", (sample_pdf.name, sample_pdf.read_bytes(), "application/pdf"))],
+        data={"consent_accepted": "true"},
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["processed"] == 1
 
 
 def test_analyze_batch_extractive_with_free_quota(client, sample_pdf, indonesian_pdf):
@@ -282,6 +344,9 @@ def test_xlsx_and_docx_exports_contain_verbatim_sentences(client, sample_pdf):
     assert xlsx.content[:2] == b"PK"
     workbook = load_workbook(io.BytesIO(xlsx.content))
     assert "Literature Matrix" in workbook.sheetnames
+    assert "Metodologi" in workbook.sheetnames
+    assert workbook["Literature Matrix"].freeze_panes == "C5"
+    assert workbook["Literature Matrix"]["D5"].alignment.wrap_text is True
     matrix_values = " ".join(
         str(cell.value)
         for row in workbook["Literature Matrix"].iter_rows()
@@ -304,6 +369,7 @@ def test_xlsx_and_docx_exports_contain_verbatim_sentences(client, sample_pdf):
     assert docx.status_code == 200, docx.text
     assert docx.content[:2] == b"PK"
     document = Document(io.BytesIO(docx.content))
+    assert document.sections[0].page_width > document.sections[0].page_height
     docx_text = "\n".join(paragraph.text for paragraph in document.paragraphs)
     docx_text += "\n".join(
         cell.text for table in document.tables for row in table.rows for cell in row.cells
@@ -324,6 +390,13 @@ def test_xlsx_and_docx_exports_contain_verbatim_sentences(client, sample_pdf):
     )
     assert job_query.status_code == 200
     assert job_query.content[:2] == b"PK"
+
+    job_query_docx = client.get(
+        f"/api/jobs/{payload['job_id']}/export?format=docx",
+        headers=session_headers(session_id),
+    )
+    assert job_query_docx.status_code == 200
+    assert job_query_docx.content[:2] == b"PK"
 
 
 def test_export_rejects_empty_matrix(client):

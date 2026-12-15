@@ -46,7 +46,7 @@ REPO_ROOT = SCRIPT_DIR.parent
 sys.path.insert(0, str(SCRIPT_DIR))
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
-from data_loader import ROLES, DatasetBundle, DatasetSplit, load_bundle  # noqa: E402
+from data_loader import ROLES, DatasetBundle, DatasetSplit, assert_no_doc_leakage, load_bundle  # noqa: E402
 from app.structured_features import FEATURE_VERSION, structured_features  # noqa: E402
 
 DEFAULT_ARTIFACTS = SCRIPT_DIR / "artifacts"
@@ -136,6 +136,7 @@ def stratified_subset(split: DatasetSplit, limit: int, seed: int) -> DatasetSpli
         sentences=[split.sentences[i] for i in selected],
         labels=[split.labels[i] for i in selected],
         paper_ids=[split.paper_ids[i] for i in selected],
+        confidences=[split.confidences[i] for i in selected] if split.confidences is not None else None,
     )
 
 
@@ -723,140 +724,87 @@ def train_scibert_doc(
     artifacts_dir: Path,
     args: argparse.Namespace,
 ) -> dict[str, Any]:
-    started = time.perf_counter()
     try:
-        import torch
-        from sklearn.metrics import accuracy_score, f1_score
-        from transformers import (
-            AutoModelForTokenClassification,
-            AutoTokenizer,
-            DataCollatorForTokenClassification,
-            Trainer,
-            TrainingArguments,
-            set_seed as hf_set_seed,
-        )
+        from seq_doc_model import SeqDocTrainConfig, train_sequential_document_model
     except Exception as exc:
         return {"status": "skipped", "error": f"torch/transformers belum terpasang: {exc}", "duration_seconds": 0}
 
-    hf_set_seed(args.seed)
-    torch.manual_seed(args.seed)
     train_split = bundle.train
     if args.max_train_samples:
         train_split = stratified_subset(train_split, args.max_train_samples, args.seed)
-    print(
-        f"[{bundle.name}/scibert-doc] base={args.scibert_model} docs={len(set(train_split.paper_ids)):,} "
-        f"epochs={args.epochs} max_length={args.max_length}"
+    work_bundle = DatasetBundle(
+        name=bundle.name,
+        train=train_split,
+        dev=bundle.dev,
+        test=bundle.test,
+        source=bundle.source,
+        notes=bundle.notes,
     )
-    tokenizer = AutoTokenizer.from_pretrained(args.scibert_model, use_fast=True)
-    model = AutoModelForTokenClassification.from_pretrained(
-        args.scibert_model,
-        num_labels=len(ROLES),
-        ignore_mismatched_sizes=True,
-        torch_dtype=torch.float32,
-    )
-    model = model.float()
-    train_examples = _document_examples(tokenizer, train_split, args.max_length)
-    dev_examples = _document_examples(tokenizer, bundle.dev, args.max_length)
-    test_examples = _document_examples(tokenizer, bundle.test, args.max_length)
-    print(
-        f"[{bundle.name}/scibert-doc] windows train={len(train_examples)} "
-        f"dev={len(dev_examples)} test={len(test_examples)}"
-    )
-    train_dataset = _TokenClassificationDataset(train_examples)
-    dev_dataset = _TokenClassificationDataset(dev_examples)
-    test_dataset = _TokenClassificationDataset(test_examples)
-    collator = DataCollatorForTokenClassification(tokenizer=tokenizer)
 
-    def metrics_fn(evaluation) -> dict[str, float]:
-        predictions, labels = evaluation.predictions, evaluation.label_ids
-        if isinstance(predictions, tuple):
-            predictions = predictions[0]
-        predicted = np.argmax(predictions, axis=-1)
-        mask = labels != -100
-        return {
-            "accuracy": float(accuracy_score(labels[mask], predicted[mask])),
-            "macro_f1": float(f1_score(labels[mask], predicted[mask], average="macro", zero_division=0)),
-            "weighted_f1": float(f1_score(labels[mask], predicted[mask], average="weighted", zero_division=0)),
-        }
+    slug = getattr(args, "output_slug", None) or f"scibert_doc_{bundle.name}"
+    output_dir = artifacts_dir / slug
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
 
-    output_dir = artifacts_dir / f"scibert_doc_{bundle.name}"
-    checkpoint_dir = artifacts_dir / "checkpoints" / f"scibert_doc_{bundle.name}"
-    for directory in (output_dir, checkpoint_dir):
-        if directory.exists():
-            shutil.rmtree(directory)
-    use_cuda = torch.cuda.is_available() and args.device != "cpu"
-    steps_per_epoch = max(1, len(train_dataset) // max(1, args.batch_size))
-    training_args = _training_arguments(
-        TrainingArguments, checkpoint_dir, args, use_cuda=use_cuda, steps_per_epoch=steps_per_epoch
+    conf_power = getattr(args, "conf_power", None)
+    if conf_power is None:
+        conf_power = 2.0 if work_bundle.train.confidences is not None else 0.0
+    dev_min_conf = getattr(args, "dev_min_conf", None)
+    if dev_min_conf is None:
+        dev_min_conf = 0.6 if work_bundle.dev.confidences is not None else 0.0
+
+    cfg = SeqDocTrainConfig(
+        base_model=args.scibert_model,
+        epochs=max(1, int(round(args.epochs))),
+        batch_size=args.batch_size,
+        grad_accum=max(1, int(getattr(args, "grad_accum", 1))),
+        max_length=args.max_length,
+        learning_rate=args.learning_rate,
+        head_lr=getattr(args, "head_lr", None),
+        llrd=float(getattr(args, "llrd", 0.92)),
+        label_smoothing=float(getattr(args, "label_smoothing", 0.05)),
+        conf_power=float(conf_power),
+        class_norm_conf=bool(getattr(args, "class_norm_conf", False)),
+        dev_min_conf=float(dev_min_conf),
+        top_k_epochs=max(1, int(getattr(args, "top_k_epochs", 1))),
+        seed=args.seed,
+        fp16=bool(getattr(args, "fp16", True)),
+        device=args.device,
+        save_weights=bool(getattr(args, "save_weights", True)),
+        init_from=getattr(args, "init_from", None),
     )
-    trainer_kwargs: dict[str, Any] = {
-        "model": model,
-        "args": training_args,
-        "train_dataset": train_dataset,
-        "eval_dataset": dev_dataset,
-        "data_collator": collator,
-        "compute_metrics": metrics_fn,
-    }
-    trainer_params = inspect.signature(Trainer.__init__).parameters
-    if "processing_class" in trainer_params:
-        trainer_kwargs["processing_class"] = tokenizer
-    elif "tokenizer" in trainer_params:
-        trainer_kwargs["tokenizer"] = tokenizer
-    trainer = Trainer(**trainer_kwargs)
-    trainer.train()
-    dev_result = trainer.evaluate(eval_dataset=dev_dataset)
-    prediction = trainer.predict(test_dataset)
-    logits = prediction.predictions[0] if isinstance(prediction.predictions, tuple) else prediction.predictions
-    predicted = np.argmax(logits, axis=-1)
-    mask = prediction.label_ids != -100
-    test_metrics = compute_metrics(prediction.label_ids[mask], predicted[mask])
-    trainer.save_model(str(output_dir))
-    tokenizer.save_pretrained(str(output_dir))
-    (output_dir / "label_map.json").write_text(json.dumps({"labels": list(ROLES)}, indent=2))
-    (output_dir / "training_metrics.json").write_text(
-        json.dumps(
-            {
-                "dataset": bundle.name,
-                "base_model": args.scibert_model,
-                "task": "token-classification",
-                "epochs": args.epochs,
-                "max_length": args.max_length,
-                "batch_size": args.batch_size,
-                "learning_rate": args.learning_rate,
-                "train_windows": len(train_examples),
-                "dev_metrics": {key: value for key, value in dev_result.items() if key.startswith("eval_")},
-                "test_metrics": test_metrics,
-            },
-            indent=2,
-        )
-    )
-    if checkpoint_dir.exists():
-        shutil.rmtree(checkpoint_dir, ignore_errors=True)
-    matrix_path = artifacts_dir / f"confusion_{bundle.name}_scibert_doc.png"
+    outcome = train_sequential_document_model(work_bundle, output_dir, cfg, compute_metrics)
+
+    matrix_name = f"confusion_{bundle.name}_{slug}.png" if getattr(args, "output_slug", None) else f"confusion_{bundle.name}_scibert_doc.png"
+    matrix_path = artifacts_dir / matrix_name
     plotted = plot_confusion(
-        prediction.label_ids[mask], predicted[mask], matrix_path, f"{bundle.name} — SciBERT document"
+        np.asarray(bundle.test.labels),
+        outcome["test_pred"],
+        matrix_path,
+        f"{bundle.name} — {slug}",
     )
-    duration = time.perf_counter() - started
-    dev_metrics = {
-        key.removeprefix("eval_"): round(float(value), 4)
-        for key, value in dev_result.items()
-        if key in {"eval_accuracy", "eval_macro_f1", "eval_weighted_f1"}
-    }
     return {
         "status": "completed",
-        "metrics": test_metrics,
-        "dev_metrics": dev_metrics,
+        "metrics": outcome["test_metrics"],
+        "dev_metrics": outcome["dev_metrics"],
+        "dev_selected_metrics": outcome["dev_selected_metrics"],
         "artifact": str(output_dir.relative_to(REPO_ROOT)) if output_dir.is_relative_to(REPO_ROOT) else str(output_dir),
         "confusion_matrix": str(matrix_path.relative_to(REPO_ROOT)) if plotted and matrix_path.is_relative_to(REPO_ROOT) else (str(matrix_path) if plotted else None),
-        "duration_seconds": round(duration, 2),
+        "duration_seconds": outcome["duration_seconds"],
         "hyperparameters": {
             "base_model": args.scibert_model,
-            "task": "document-token-classification",
-            "epochs": args.epochs,
-            "batch_size": args.batch_size,
-            "max_length": args.max_length,
-            "learning_rate": args.learning_rate,
-            "train_windows": len(train_examples),
+            "architecture": "SequentialDocumentClassifier (SEP+mean/attn/SEP+2L-BiGRU+MSD)",
+            "epochs": cfg.epochs,
+            "best_epoch": outcome["best_epoch"],
+            "batch_size": cfg.batch_size,
+            "grad_accum": cfg.grad_accum,
+            "max_length": cfg.max_length,
+            "learning_rate": cfg.learning_rate,
+            "llrd": cfg.llrd,
+            "label_smoothing": cfg.label_smoothing,
+            "conf_power": cfg.conf_power,
+            "dev_min_conf": cfg.dev_min_conf,
+            "train_windows": outcome["train_windows"],
         },
     }
 
@@ -889,6 +837,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--max-length", type=int, default=96)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
+    parser.add_argument("--head-lr", type=float, default=None)
+    parser.add_argument("--grad-accum", type=int, default=1)
+    parser.add_argument("--llrd", type=float, default=0.92)
+    parser.add_argument("--label-smoothing", type=float, default=0.05)
+    parser.add_argument("--conf-power", type=float, default=None, help="Annotator-confidence loss exponent (auto=2.0 on CSAbstruct).")
+    parser.add_argument("--class-norm-conf", action="store_true", help="Normalize confidence weights within each class to prevent prior distortion.")
+    parser.add_argument("--dev-min-conf", type=float, default=None, help="Min dev annotator confidence for checkpoint selection (auto=0.6 on CSAbstruct).")
+    parser.add_argument("--top-k-epochs", type=int, default=1, help="Average logits of top-k integer epochs selected on dev.")
+    parser.add_argument("--output-slug", default=None, help="Optional custom output directory/model slug for scibert-doc.")
+    parser.add_argument("--no-save-weights", action="store_false", dest="save_weights", help="Save only logits/probs/metrics without large model.pt weights.")
+    parser.add_argument("--init-from", default=None, help="Optional SequentialDocumentClassifier checkpoint directory to warm-start from.")
     parser.add_argument("--max-train-samples", type=int, default=None)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--no-fp16", action="store_false", dest="fp16", help="Disable FP16 (needed by DeBERTa-v3 on some stack versions).")
@@ -944,16 +903,20 @@ def main(argv: list[str] | None = None) -> int:
                 seed=args.seed,
                 source=args.source,
             )
+            assert_no_doc_leakage(bundle)
         except Exception as exc:
             print(f"[data] Gagal memuat {dataset_name}: {exc}")
             return 2
         print(json.dumps(bundle.summary(), indent=2))
         for model_name in models:
-            print(f"\n=== {dataset_name} / {model_name} ===")
+            record_model_name = (
+                args.output_slug if (model_name == "scibert-doc" and getattr(args, "output_slug", None)) else model_name
+            )
+            print(f"\n=== {dataset_name} / {record_model_name} ===")
             run: dict[str, Any] = {
                 "dataset": dataset_name,
                 "dataset_info": bundle.summary(),
-                "model": model_name,
+                "model": record_model_name,
                 "seed": args.seed,
                 "started_at": utcnow(),
                 "train_size": len(bundle.train),

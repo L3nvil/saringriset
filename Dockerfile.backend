@@ -1,0 +1,41 @@
+# syntax=docker/dockerfile:1
+# Cloud PaaS backend Dockerfile (Render / Railway / Fly.io).
+# Builds from repository root so the bundled 4.9 MB PubMed TF-IDF+LinearSVM
+# model (88.56% accuracy) is baked into the image with zero external model fetch.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app \
+    APP_ENV=production \
+    DATABASE_PATH=/app/data/saringriset.db
+
+RUN groupadd --system --gid 10001 appuser \
+    && useradd --system --uid 10001 --gid appuser --create-home appuser
+
+WORKDIR /app
+
+COPY backend/requirements.txt ./requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
+
+ENV ARTIFACTS_DIR=/app/ml/artifacts \
+    PORT=8000 \
+    WEB_CONCURRENCY=1
+
+COPY backend/app ./app
+COPY ml/artifacts/tfidf_svm_pubmed.joblib /app/ml/artifacts/tfidf_svm_pubmed.joblib
+COPY ml/artifacts/tfidf_svm.joblib /app/ml/artifacts/tfidf_svm.joblib
+
+RUN mkdir -p /app/data \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=20s --timeout=5s --start-period=25s --retries=5 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/api/health', timeout=3)"
+
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --proxy-headers --forwarded-allow-ips '*'"]

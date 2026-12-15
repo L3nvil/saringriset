@@ -129,7 +129,7 @@ function pageAnchors(paper: MatrixPaper): string {
   for (const role of ROLES) {
     for (const cell of paper.roles[role.key] ?? []) pages.add(cell.page);
   }
-  return pages.size ? Array.from(pages).sort((a, b) => a - b).map((page) => `p. ${page}`).join(", ") : "—";
+  return pages.size ? Array.from(pages).sort((a, b) => a - b).map((page) => `Hal. ${page}`).join(", ") : "—";
 }
 
 function PaperHeader({ paper }: { paper: MatrixPaper }) {
@@ -225,9 +225,15 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
 
         {/* Desktop / tablet matrix */}
         <div className="hidden overflow-x-auto scrollbar-thin lg:block">
-          <table className="w-full min-w-[1740px] border-collapse text-left align-top">
+          <table className="w-full min-w-[1790px] border-collapse text-left align-top">
             <thead>
               <tr className="bg-pine-950 text-white">
+                <th
+                  scope="col"
+                  className="w-[52px] min-w-[52px] border-r border-white/10 bg-pine-950 px-3 py-3 text-center text-[10px] font-extrabold uppercase tracking-[0.12em]"
+                >
+                  No
+                </th>
                 <th
                   scope="col"
                   className="sticky left-0 z-20 w-[270px] min-w-[270px] border-r border-white/10 bg-pine-950 px-4 py-3 text-[10px] font-extrabold uppercase tracking-[0.14em]"
@@ -262,6 +268,9 @@ export default function MatrixTable({ papers, jobId, generatedAt }: Props) {
                   key={`${paper.filename}-${filter}-${rowIndex}`}
                   className="border-b border-pine-900/10 last:border-b-0"
                 >
+                  <td className="w-[52px] min-w-[52px] border-r border-pine-900/10 px-3 py-4 text-center align-top font-mono text-[11px] font-extrabold text-pine-700">
+                    {filter === "all" ? rowIndex + 1 : filter + 1}
+                  </td>
                   <th
                     scope="row"
                     className="sticky left-0 z-10 w-[270px] min-w-[270px] border-r border-pine-900/10 bg-white px-4 py-4 align-top font-normal"

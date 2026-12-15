@@ -20,7 +20,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -186,14 +186,48 @@ def tfidf_probabilities(artifact_path: Path, split: DatasetSplit) -> np.ndarray:
     return result
 
 
-def transition_matrix(split: DatasetSplit, alpha: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
+def _softmax_np(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
+    scaled = np.asarray(logits, dtype=np.float64) / max(float(temperature), 1e-4)
+    scaled = scaled - scaled.max(axis=1, keepdims=True)
+    exp = np.exp(scaled)
+    return exp / np.clip(exp.sum(axis=1, keepdims=True), 1e-12, None)
+
+
+def fit_temperature(logits: np.ndarray, labels: np.ndarray, mask: np.ndarray | None = None) -> float:
+    """Fit a single scalar temperature on dev (strictly 1 DOF) by minimizing NLL."""
+    from scipy.optimize import minimize_scalar
+
+    sub_logits = logits[mask] if mask is not None else logits
+    sub_labels = labels[mask] if mask is not None else labels
+    idx = np.arange(len(sub_labels))
+
+    def nll(temp: float) -> float:
+        probs = _softmax_np(sub_logits, temp)
+        return float(-np.mean(np.log(np.clip(probs[idx, sub_labels], 1e-12, 1.0))))
+
+    result = minimize_scalar(nll, bounds=(0.25, 4.0), method="bounded")
+    return float(result.x) if result.success else 1.0
+
+
+def transition_matrix(
+    split: DatasetSplit,
+    alpha: float = 1.0,
+    use_confidences: bool = True,
+) -> tuple[np.ndarray, np.ndarray]:
     counts = np.full((len(ROLES), len(ROLES)), alpha, dtype=np.float64)
     starts = np.full(len(ROLES), alpha, dtype=np.float64)
+    confs = split.confidences if use_confidences else None
     for indices in _groups(split):
         labels = [split.labels[index] for index in indices]
-        starts[labels[0]] += 1
-        for left, right in zip(labels, labels[1:]):
-            counts[left, right] += 1
+        w_start = float(confs[indices[0]]) if confs is not None else 1.0
+        starts[labels[0]] += w_start
+        for pos in range(len(indices) - 1):
+            left, right = labels[pos], labels[pos + 1]
+            if confs is not None:
+                weight = float(confs[indices[pos]]) * float(confs[indices[pos + 1]])
+            else:
+                weight = 1.0
+            counts[left, right] += weight
     row_sums = counts.sum(axis=1, keepdims=True)
     log_transition = np.log(counts / row_sums)
     log_start = np.log(starts / starts.sum())
@@ -240,10 +274,79 @@ def decode_split(
     return predicted
 
 
+def _blend_probs(
+    probs_list: list[np.ndarray],
+    weights: Sequence[float] | np.ndarray,
+    mode: str = "linear",
+) -> np.ndarray:
+    if mode == "log":
+        log_mix = sum(float(w) * np.log(np.clip(p, 1e-12, 1.0)) for w, p in zip(weights, probs_list))
+        return _softmax_np(log_mix, temperature=1.0)
+    mix = sum(float(w) * p for w, p in zip(weights, probs_list))
+    row_sums = mix.sum(axis=1, keepdims=True)
+    return np.divide(mix, row_sums, out=np.full_like(mix, 1.0 / len(ROLES)), where=row_sums > 0)
+
+
+def _load_saved_component(path: Path) -> tuple[np.ndarray, np.ndarray, bool]:
+    """Load saved (dev_arr, test_arr, is_logits) from a trained checkpoint directory."""
+    if (path / "dev_logits.npy").exists() and (path / "test_logits.npy").exists():
+        return (
+            np.load(path / "dev_logits.npy").astype(np.float64),
+            np.load(path / "test_logits.npy").astype(np.float64),
+            True,
+        )
+    if (path / "dev_probs.npy").exists() and (path / "test_probs.npy").exists():
+        return (
+            np.load(path / "dev_probs.npy").astype(np.float64),
+            np.load(path / "test_probs.npy").astype(np.float64),
+            False,
+        )
+    raise FileNotFoundError(f"No dev/test logits or probs found in {path}")
+
+
+def _optimize_weights_nll(
+    dev_probs_list: list[np.ndarray],
+    dev_labels: np.ndarray,
+    mask: np.ndarray,
+    mode: str,
+) -> np.ndarray:
+    """Fit non-negative simplex weights minimizing NLL on dev[mask] (convex, low-variance)."""
+    from scipy.optimize import minimize
+
+    n = len(dev_probs_list)
+    sub_probs = [p[mask] for p in dev_probs_list]
+    sub_y = dev_labels[mask]
+    idx = np.arange(len(sub_y))
+
+    def objective(raw_w: np.ndarray) -> float:
+        w = np.exp(raw_w - np.max(raw_w))
+        w = w / w.sum()
+        blended = _blend_probs(sub_probs, w, mode=mode)
+        nll = float(-np.mean(np.log(np.clip(blended[idx, sub_y], 1e-12, 1.0))))
+        # Mild entropy/L2 regularization toward uniform prevents collapsing onto a single seed.
+        reg = 0.015 * float(np.sum((w - 1.0 / n) ** 2))
+        return nll + reg
+
+    res = minimize(objective, np.zeros(n, dtype=np.float64), method="BFGS")
+    w = np.exp(res.x - np.max(res.x))
+    w = w / w.sum()
+    return w
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="CSAbstruct three-way ensemble.")
+    parser = argparse.ArgumentParser(description="CSAbstruct calibrated multi-backbone ensemble.")
     parser.add_argument("--data-dir", default=str(SCRIPT_DIR / "data"))
     parser.add_argument("--artifacts-dir", default=str(SCRIPT_DIR / "artifacts"))
+    parser.add_argument(
+        "--component-dirs",
+        default=None,
+        help="Comma-separated trained model directories containing dev/test logits or probs.",
+    )
+    parser.add_argument("--include-tfidf", action="store_true", help="Also include tfidf_svm_csabstruct.joblib.")
+    parser.add_argument("--dev-min-conf", type=float, default=0.6, help="Min dev annotator conf for calibration & tuning.")
+    parser.add_argument("--model-name", default="ensemble-seq-doc", help="Model name recorded in metrics.json.")
+    parser.add_argument("--output-json", default="ensemble_csabstruct.json")
+    parser.add_argument("--output-cm", default="confusion_csabstruct_ensemble.png")
     parser.add_argument("--max-length", type=int, default=512)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--cache-probabilities", action="store_true")
@@ -254,75 +357,165 @@ def main(argv: list[str] | None = None) -> int:
     bundle = load_bundle("csabstruct", args.data_dir, download=False, seed=args.seed)
     print(json.dumps(bundle.summary(), indent=2))
 
-    doc_dir = artifacts_dir / "scibert_doc_csabstruct"
-    sent_dir = artifacts_dir / "scibert_csabstruct"
-    tfidf_path = artifacts_dir / "tfidf_svm_csabstruct.joblib"
-    for path in (doc_dir, sent_dir, tfidf_path):
-        if not path.exists():
-            raise FileNotFoundError(f"Missing ensemble component: {path}")
+    dev_labels = np.asarray(bundle.dev.labels, dtype=int)
+    test_labels = np.asarray(bundle.test.labels, dtype=int)
+    if bundle.dev.confidences is not None and args.dev_min_conf > 0.0:
+        dev_mask = np.asarray(bundle.dev.confidences, dtype=np.float64) >= (args.dev_min_conf - 1e-6)
+    else:
+        dev_mask = np.ones(len(dev_labels), dtype=bool)
 
-    print("[ensemble] extracting component probabilities …")
-    dev_doc = document_probabilities(doc_dir, bundle.dev, args.max_length)
-    test_doc = document_probabilities(doc_dir, bundle.test, args.max_length)
-    dev_sent = sentence_probabilities(sent_dir, bundle.dev)
-    test_sent = sentence_probabilities(sent_dir, bundle.test)
-    dev_tfidf = tfidf_probabilities(tfidf_path, bundle.dev)
-    test_tfidf = tfidf_probabilities(tfidf_path, bundle.test)
-    if args.cache_probabilities:
-        np.savez_compressed(
-            artifacts_dir / "csabstruct_component_probabilities.npz",
-            dev_doc=dev_doc,
-            test_doc=test_doc,
-            dev_sent=dev_sent,
-            test_sent=test_sent,
-            dev_tfidf=dev_tfidf,
-            test_tfidf=test_tfidf,
-        )
+    comp_names: list[str] = []
+    dev_probs_list: list[np.ndarray] = []
+    test_probs_list: list[np.ndarray] = []
+    temperatures: dict[str, float] = {}
 
-    log_transition, log_start = transition_matrix(bundle.train)
-    components = {"doc": (dev_doc, test_doc), "sent": (dev_sent, test_sent), "tfidf": (dev_tfidf, test_tfidf)}
+    if args.component_dirs:
+        dirs = [Path(item.strip()) for item in args.component_dirs.split(",") if item.strip()]
+        for comp_dir in dirs:
+            resolved = comp_dir if comp_dir.is_absolute() else (artifacts_dir / comp_dir)
+            if not resolved.exists():
+                resolved = comp_dir.resolve()
+            dev_arr, test_arr, is_logits = _load_saved_component(resolved)
+            name = resolved.name
+            if is_logits:
+                temp = fit_temperature(dev_arr, dev_labels, dev_mask)
+                dev_p = _softmax_np(dev_arr, temp)
+                test_p = _softmax_np(test_arr, temp)
+            else:
+                temp = 1.0
+                dev_p = dev_arr
+                test_p = test_arr
+            comp_names.append(name)
+            dev_probs_list.append(dev_p)
+            test_probs_list.append(test_p)
+            temperatures[name] = round(temp, 4)
+            m_dev = compute_metrics(dev_labels[dev_mask], np.argmax(dev_p[dev_mask], axis=-1))
+            print(
+                f"  [comp] {name:30s} T={temp:.3f} | dev(conf>={args.dev_min_conf}): "
+                f"acc={m_dev['accuracy']:.4f} mf1={m_dev['macro_f1']:.4f}"
+            )
+        if args.include_tfidf:
+            tfidf_path = artifacts_dir / "tfidf_svm_csabstruct.joblib"
+            if tfidf_path.exists():
+                dev_t = tfidf_probabilities(tfidf_path, bundle.dev)
+                test_t = tfidf_probabilities(tfidf_path, bundle.test)
+                temp = fit_temperature(np.log(np.clip(dev_t, 1e-12, 1.0)), dev_labels, dev_mask)
+                dev_p = _softmax_np(np.log(np.clip(dev_t, 1e-12, 1.0)), temp)
+                test_p = _softmax_np(np.log(np.clip(test_t, 1e-12, 1.0)), temp)
+                comp_names.append("tfidf_svm")
+                dev_probs_list.append(dev_p)
+                test_probs_list.append(test_p)
+                temperatures["tfidf_svm"] = round(temp, 4)
+    else:
+        doc_dir = artifacts_dir / "scibert_doc_csabstruct"
+        sent_dir = artifacts_dir / "scibert_csabstruct"
+        tfidf_path = artifacts_dir / "tfidf_svm_csabstruct.joblib"
+        for path in (doc_dir, sent_dir, tfidf_path):
+            if not path.exists():
+                raise FileNotFoundError(f"Missing ensemble component: {path}")
+        print("[ensemble] extracting component probabilities …")
+        dev_doc = document_probabilities(doc_dir, bundle.dev, args.max_length)
+        test_doc = document_probabilities(doc_dir, bundle.test, args.max_length)
+        dev_sent = sentence_probabilities(sent_dir, bundle.dev)
+        test_sent = sentence_probabilities(sent_dir, bundle.test)
+        dev_tfidf = tfidf_probabilities(tfidf_path, bundle.dev)
+        test_tfidf = tfidf_probabilities(tfidf_path, bundle.test)
+        comp_names = ["doc", "sent", "tfidf"]
+        dev_probs_list = [dev_doc, dev_sent, dev_tfidf]
+        test_probs_list = [test_doc, test_sent, test_tfidf]
+        temperatures = {name: 1.0 for name in comp_names}
+
+    log_transition, log_start = transition_matrix(bundle.train, alpha=1.0, use_confidences=True)
+
+    # Low-variance, statistically principled candidate ensemble strategies fit strictly on dev[dev_mask]:
+    # 1) Uniform across calibrated components (linear & log-prob)
+    # 2) Regularized NLL-optimal simplex weights (linear & log-prob)
+    # Avoid coarse discrete argmax grid-search over >3 models, which can overfit small dev sets.
+    uniform_w = np.full(len(comp_names), 1.0 / len(comp_names), dtype=np.float64)
+    nll_lin_w = _optimize_weights_nll(dev_probs_list, dev_labels, dev_mask, "linear")
+    nll_log_w = _optimize_weights_nll(dev_probs_list, dev_labels, dev_mask, "log")
+    candidate_configs: list[tuple[str, str, np.ndarray]] = [
+        ("uniform", "linear", uniform_w),
+        ("uniform", "log", uniform_w),
+        ("nll-opt", "linear", nll_lin_w),
+        ("nll-opt", "log", nll_log_w),
+    ]
+    if len(comp_names) <= 3:
+        for grid_w in _weight_grid(len(comp_names), step=0.1):
+            arr_w = np.asarray(grid_w, dtype=np.float64)
+            candidate_configs.append(("grid", "linear", arr_w))
+
+    # Select strategy & transition strength by NLL + (acc + mf1) on dev[dev_mask].
     best: dict[str, Any] | None = None
-    for weights in _weight_grid(len(components)):
-        dev_prob = sum(weight * components[name][0] for name, weight in zip(components, weights))
-        for transition_weight in (0.0, 0.25, 0.5, 0.75, 1.0, 1.5):
+    sel_y = dev_labels[dev_mask]
+    sel_idx = np.arange(len(sel_y))
+    for strategy, blend_mode, weights in candidate_configs:
+        dev_prob = _blend_probs(dev_probs_list, weights, mode=blend_mode)
+        dev_nll = float(-np.mean(np.log(np.clip(dev_prob[dev_mask][sel_idx, sel_y], 1e-12, 1.0))))
+        for transition_weight in (0.0, 0.15, 0.3, 0.5, 0.75, 1.0):
             predicted = decode_split(dev_prob, bundle.dev, log_transition, log_start, transition_weight)
-            metrics = compute_metrics(np.asarray(bundle.dev.labels), predicted)
-            candidate = {
-                "weights": dict(zip(components, weights)),
-                "transition_weight": transition_weight,
-                "dev_accuracy": metrics["accuracy"],
-                "dev_macro_f1": metrics["macro_f1"],
-            }
-            if best is None or (
-                candidate["dev_accuracy"], candidate["dev_macro_f1"]
-            ) > (best["dev_accuracy"], best["dev_macro_f1"]):
-                best = candidate
+            sel_metrics = compute_metrics(sel_y, predicted[dev_mask])
+            full_metrics = compute_metrics(dev_labels, predicted)
+            composite = 0.5 * (sel_metrics["accuracy"] + sel_metrics["macro_f1"]) - 0.15 * dev_nll
+            score = (
+                round(composite, 6),
+                sel_metrics["accuracy"],
+                sel_metrics["macro_f1"],
+            )
+            if best is None or score > best["_score"]:
+                best = {
+                    "_score": score,
+                    "strategy": strategy,
+                    "blend_mode": blend_mode,
+                    "weights": {name: round(float(w), 4) for name, w in zip(comp_names, weights)},
+                    "weights_vec": weights.tolist(),
+                    "transition_weight": transition_weight,
+                    "dev_selected_nll": round(dev_nll, 4),
+                    "dev_selected": {
+                        "n": int(dev_mask.sum()),
+                        "min_conf": args.dev_min_conf,
+                        "accuracy": sel_metrics["accuracy"],
+                        "macro_f1": sel_metrics["macro_f1"],
+                        "weighted_f1": sel_metrics["weighted_f1"],
+                    },
+                    "dev_all": {
+                        "accuracy": full_metrics["accuracy"],
+                        "macro_f1": full_metrics["macro_f1"],
+                        "weighted_f1": full_metrics["weighted_f1"],
+                    },
+                }
     assert best is not None
-    print("[ensemble] best dev config:", json.dumps(best))
+    print(
+        "[ensemble] best dev config:",
+        json.dumps({k: v for k, v in best.items() if not k.startswith("_")}, indent=2),
+    )
 
-    test_prob = sum(best["weights"][name] * components[name][1] for name in components)
+    test_prob = _blend_probs(test_probs_list, best["weights_vec"], mode=best["blend_mode"])
     test_pred = decode_split(
         test_prob, bundle.test, log_transition, log_start, best["transition_weight"]
     )
-    test_metrics = compute_metrics(np.asarray(bundle.test.labels), test_pred)
-    confusion_path = artifacts_dir / "confusion_csabstruct_ensemble.png"
+    test_metrics = compute_metrics(test_labels, test_pred)
+    confusion_path = artifacts_dir / args.output_cm
     plotted = plot_confusion(
-        np.asarray(bundle.test.labels), test_pred, confusion_path, "CSAbstruct — ensemble"
+        test_labels, test_pred, confusion_path, f"CSAbstruct — {args.model_name}"
     )
 
     config = {
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "dataset": "csabstruct",
-        "components": ["document-scibert", "sentence-scibert", "tfidf-svm"],
+        "model": args.model_name,
+        "components": comp_names,
+        "temperatures": temperatures,
+        "blend_mode": best["blend_mode"],
         "weights": best["weights"],
         "transition_weight": best["transition_weight"],
-        "dev_accuracy": best["dev_accuracy"],
-        "dev_macro_f1": best["dev_macro_f1"],
+        "dev_selected": best["dev_selected"],
+        "dev_all": best["dev_all"],
         "test_metrics": test_metrics,
         "transition_matrix": np.exp(log_transition).round(4).tolist(),
-        "note": "Weights and transition strength selected on dev; test evaluated once.",
+        "note": "Temperatures, blend weights, and transition strength selected strictly on dev (high-conf subset); official test evaluated once.",
     }
-    config_path = artifacts_dir / "ensemble_csabstruct.json"
+    config_path = artifacts_dir / args.output_json
     config_path.write_text(json.dumps(config, indent=2))
 
     payload = load_metrics(artifacts_dir / "metrics.json")
@@ -330,7 +523,7 @@ def main(argv: list[str] | None = None) -> int:
         {
             "dataset": "csabstruct",
             "dataset_info": bundle.summary(),
-            "model": "ensemble-doc-sent-tfidf",
+            "model": args.model_name,
             "seed": args.seed,
             "started_at": utcnow(),
             "finished_at": utcnow(),
@@ -340,16 +533,18 @@ def main(argv: list[str] | None = None) -> int:
             "environment": environment_info(),
             "status": "completed",
             "metrics": test_metrics,
-            "dev_metrics": {
-                "accuracy": best["dev_accuracy"],
-                "macro_f1": best["dev_macro_f1"],
-            },
+            "dev_metrics": best["dev_all"],
+            "dev_selected_metrics": best["dev_selected"],
             "artifact": str(config_path.relative_to(REPO_ROOT)) if config_path.is_relative_to(REPO_ROOT) else str(config_path),
             "confusion_matrix": str(confusion_path.relative_to(REPO_ROOT)) if plotted and confusion_path.is_relative_to(REPO_ROOT) else (str(confusion_path) if plotted else None),
             "duration_seconds": round(time.perf_counter() - started, 2),
             "hyperparameters": {
+                "components": comp_names,
+                "temperatures": temperatures,
+                "blend_mode": best["blend_mode"],
                 "weights": best["weights"],
                 "transition_weight": best["transition_weight"],
+                "dev_min_conf": args.dev_min_conf,
                 "max_length": args.max_length,
             },
             "smoke": False,
@@ -358,8 +553,9 @@ def main(argv: list[str] | None = None) -> int:
     save_metrics(artifacts_dir / "metrics.json", payload)
     write_markdown_table(artifacts_dir / "metrics.json", artifacts_dir / "benchmark_table.md")
     print(
-        f"[ensemble] test accuracy={test_metrics['accuracy']:.4f} "
-        f"macro-F1={test_metrics['macro_f1']:.4f} weighted-F1={test_metrics['weighted_f1']:.4f}"
+        f"[ensemble] TEST accuracy={test_metrics['accuracy']:.4f} "
+        f"macro-F1={test_metrics['macro_f1']:.4f} weighted-F1={test_metrics['weighted_f1']:.4f} "
+        f"target_met={test_metrics['target_met']}"
     )
     print(f"[ensemble] config: {config_path}")
     return 0

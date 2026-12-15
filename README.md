@@ -113,6 +113,46 @@ docker compose down -v
 
 ---
 
+## Cloud deployment (Vercel + Render / Railway / Fly.io)
+
+The frontend is deployed on **Vercel** (`frontend/vercel.json`) and connects to the hosted
+FastAPI Docker backend (`Dockerfile.backend`, which bakes in the 4.9 MB PubMed TF-IDF+SVM
+artifact and honors `$PORT` / `$WEB_CONCURRENCY`).
+
+### 1. Deploy the backend (pick one PaaS)
+
+- **Render (Blueprint — 1 click):** Render Dashboard → **New → Blueprint** → connect
+  `chandakapu/saringriset` (reads `render.yaml`, mounts a 1 GB persistent disk at `/app/data`
+  for SQLite, sets `CORS_ORIGINS` + `CORS_ORIGIN_REGEX`). Set `ADMIN_PASSWORD` and `WA_NUMBER`
+  when prompted.
+- **Railway:** Railway Dashboard → **New Project → Deploy from GitHub Repo** → select
+  `chandakapu/saringriset` (reads `railway.json` + `Dockerfile.backend`). Add a persistent
+  Volume mounted at `/app/data` and set `ADMIN_PASSWORD`, `ADMIN_TOKEN_SECRET`,
+  `SESSION_HASH_SALT`, `WA_NUMBER`, and `CORS_ORIGINS=https://saringriset-ai.vercel.app`.
+- **Fly.io (Singapore `sin`):**
+  ```bash
+  fly launch --no-deploy --copy-config
+  fly volumes create saringriset_data --region sin --size 1
+  fly secrets set ADMIN_PASSWORD=<strong-password> \
+    ADMIN_TOKEN_SECRET=$(openssl rand -hex 32) \
+    SESSION_HASH_SALT=$(openssl rand -hex 16) \
+    WA_NUMBER=6281234567890
+  fly deploy
+  ```
+
+### 2. Connect the Vercel frontend to your backend URL
+
+Once your backend URL (e.g., `https://saringriset-ai-api.onrender.com`) returns `200 OK` on
+`/api/health`, wire it into Vercel and redeploy:
+
+```bash
+cd frontend
+vercel env add VITE_API_BASE_URL production   # paste https://your-backend-url
+vercel --prod
+```
+
+---
+
 ## Local development
 
 Requirements: Python 3.11 and Node 20+.

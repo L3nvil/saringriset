@@ -12,6 +12,8 @@ htmlcov/
 # Node
 node_modules/
 frontend/dist/
+frontend/.vercel/
+.vercel/
 *.tsbuildinfo
 
 # Runtime data
@@ -51,3 +53,6 @@ backend/tests/samples/
 # Colab artifact archives
 colab-artifacts.zip
 saringriset_scibert_artifacts.zip
+saringriset_benchmark_artifacts.zip
+ml/artifacts/**/*.pt
+ml/artifacts/**/*.npy

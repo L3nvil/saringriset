@@ -186,7 +186,7 @@ def build_xlsx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
         row=note_row,
         column=1,
         value=(
-            "Cara memverifikasi: buka PDF pada halaman [p. X], lalu cari kalimat di dalam tanda kutip. "
+            "Cara memverifikasi: buka PDF pada halaman [Hal. X], lalu cari kalimat di dalam tanda kutip. "
             "Lihat sheet 'Audit Trail' untuk daftar lengkap kalimat, halaman, hash halaman, dan keyakinan. "
             "SaringRiset AI tidak menjamin kualitas metodologi artikel; selalu baca sumber aslinya."
         ),
@@ -241,7 +241,7 @@ def build_xlsx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
             cell.font = Font(size=9)
 
     # Method / privacy sheet -------------------------------------------------
-    guide = workbook.create_sheet("Metode & Privasi")
+    guide = workbook.create_sheet("Metodologi")
     guide.sheet_view.showGridLines = False
     guide.column_dimensions["A"].width = 28
     guide.column_dimensions["B"].width = 100
@@ -413,7 +413,7 @@ def build_docx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
 
     note = document.add_paragraph()
     note_run = note.add_run(
-        "Cara memverifikasi: buka PDF pada halaman [p. X], lalu cari kalimat di dalam tanda kutip. "
+        "Cara memverifikasi: buka PDF pada halaman [Hal. X], lalu cari kalimat di dalam tanda kutip. "
         "Lampiran Audit Trail memuat hash halaman. SaringRiset AI tidak menilai kualitas metodologi artikel; "
         "selalu baca sumber aslinya. Data diproses sesuai UU PDP No. 27/2022."
     )

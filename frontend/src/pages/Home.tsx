@@ -440,23 +440,23 @@ export default function Home() {
             {/* Upper hero band: headline on the left, open journal illustration aligned at eye level on the right */}
             <div className="relative">
               <div
-                className="pointer-events-none absolute -top-20 -right-4 hidden h-[560px] w-[82%] max-w-[1040px] lg:block xl:-top-24 xl:-right-6 xl:h-[620px] xl:max-w-[1140px]"
+                className="pointer-events-none absolute -top-10 right-0 hidden h-[400px] w-[52%] max-w-[640px] overflow-hidden lg:block xl:-top-12 xl:h-[430px] xl:max-w-[680px]"
                 aria-hidden="true"
+                style={{
+                  maskImage:
+                    "linear-gradient(to right, transparent 0%, #000 18%), linear-gradient(to bottom, #000 84%, transparent 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to right, transparent 0%, #000 18%), linear-gradient(to bottom, #000 84%, transparent 100%)",
+                  maskComposite: "intersect",
+                  WebkitMaskComposite: "source-in",
+                }}
               >
                 <img
                   src="/hero-desk.jpg"
                   alt=""
                   width={1408}
                   height={768}
-                  className="h-full w-full object-contain object-right-top opacity-95"
-                  style={{
-                    maskImage:
-                      "linear-gradient(to right, transparent 0%, transparent 42%, #000 56%), linear-gradient(to bottom, #000 80%, transparent 100%)",
-                    WebkitMaskImage:
-                      "linear-gradient(to right, transparent 0%, transparent 42%, #000 56%), linear-gradient(to bottom, #000 80%, transparent 100%)",
-                    maskComposite: "intersect",
-                    WebkitMaskComposite: "source-in",
-                  }}
+                  className="absolute -right-[3%] -top-[92px] w-[205%] max-w-none select-none opacity-40 mix-blend-multiply"
                 />
               </div>
 

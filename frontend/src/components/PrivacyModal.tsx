@@ -86,7 +86,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
 
         <div className="space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap gap-2">
-            {["Zero External LLM", "Raw PDF Auto-Delete", "24h Auto-Purge", "No Account / PII"].map((badge) => (
+            {["Zero External LLM", "Raw PDF Auto-Delete", "24h Auto-Purge", "Optional Account"].map((badge) => (
               <span
                 key={badge}
                 className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 py-1 font-mono text-xs text-ink"
@@ -99,19 +99,19 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
 
           <div className="grid gap-4 border-y border-hairline py-4 sm:grid-cols-2">
             <div>
-              <h3 className="field-label font-mono uppercase tracking-wider">Stored (24h max)</h3>
+              <h3 className="field-label font-mono uppercase tracking-wider">Stored (24h anonymous)</h3>
               <ul className="space-y-1.5 text-xs text-secondary">
-                <li>Matrix JSON (auto-delete 24h)</li>
+                <li>Matrix JSON (24h TTL unless saved to account)</li>
                 <li>Random browser session ID</li>
-                <li>Anonymized usage counters</li>
+                <li>Optional account identifier + scrypt hash</li>
               </ul>
             </div>
             <div>
               <h3 className="field-label font-mono uppercase tracking-wider">Never Collected</h3>
               <ul className="space-y-1.5 text-xs text-secondary">
-                <li>Raw PDF bytes (purged on parse)</li>
-                <li>Name, email, NIK, phone</li>
-                <li>Payment cards or ad trackers</li>
+                <li>Raw PDF bytes (purged right after parse)</li>
+                <li>NIK, phone number, or required PII</li>
+                <li>Payment cards or third-party ad trackers</li>
               </ul>
             </div>
           </div>

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
@@ -763,9 +764,139 @@ def build_docx(papers: list[dict[str, Any]], generated_at: datetime | None = Non
     return stream.getvalue()
 
 
+def _split_authors(raw: str) -> list[str]:
+    """Split raw author metadata into clean individual author strings."""
+    cleaned = _clean_text(raw, 400).strip()
+    if not cleaned:
+        return []
+    # Drop affiliation lines after middle dot / newline separators.
+    primary = cleaned.split("·")[0].splitlines()[0].strip()
+    parts = re.split(r"\s*(?:;|,\s*(?:and|dan)\s+|\s+(?:and|dan)\s+|,)\s*", primary)
+    authors = [re.sub(r"\s+", " ", p).strip(" .,;") for p in parts]
+    return [a for a in authors if len(a) >= 2 and not re.match(r"^(department|faculty|universit|institut)\b", a, re.I)]
+
+
+def _escape_bibtex(value: str) -> str:
+    text = _clean_text(value, 1500).strip()
+    for ch, repl in (("\\", "\\textbackslash{}"), ("{", "\\{"), ("}", "\\}"), ("&", "\\&"), ("%", "\\%"), ("#", "\\#"), ("_", "\\_")):
+        text = text.replace(ch, repl)
+    return text
+
+
+def _cite_key(paper: dict[str, Any], index: int, used_keys: set[str]) -> str:
+    authors = _split_authors(str(paper.get("authors") or ""))
+    surname = "paper"
+    if authors:
+        tokens = re.findall(r"[A-Za-z]+", authors[0])
+        if tokens:
+            surname = tokens[-1].lower()
+    year = re.sub(r"[^0-9]", "", str(paper.get("year") or ""))[:4] or "nd"
+    title_words = [w.lower() for w in re.findall(r"[A-Za-z]{4,}", str(paper.get("title") or ""))]
+    stem = title_words[0] if title_words else f"doc{index}"
+    base = f"{surname}{year}{stem}"
+    key = base
+    suffix = 2
+    while key in used_keys:
+        key = f"{base}_{suffix}"
+        suffix += 1
+    used_keys.add(key)
+    return key
+
+
+def format_apa7(paper: dict[str, Any]) -> str:
+    """Format an APA 7th edition reference from extracted paper metadata."""
+    authors = _split_authors(str(paper.get("authors") or ""))
+    if not authors:
+        author_str = "Unknown Author."
+    else:
+        formatted: list[str] = []
+        for name in authors[:20]:
+            tokens = name.split()
+            if len(tokens) >= 2:
+                surname = tokens[-1]
+                initials = " ".join(f"{t[0].upper()}." for t in tokens[:-1] if t)
+                formatted.append(f"{surname}, {initials}")
+            else:
+                formatted.append(name)
+        if len(formatted) == 1:
+            author_str = formatted[0]
+        elif len(formatted) == 2:
+            author_str = f"{formatted[0]}, & {formatted[1]}"
+        else:
+            author_str = ", ".join(formatted[:-1]) + f", & {formatted[-1]}"
+    year = re.sub(r"[^0-9]", "", str(paper.get("year") or ""))[:4] or "n.d."
+    title = _clean_text(paper.get("title") or paper.get("filename") or "Untitled", 400).strip().rstrip(".")
+    doi = _clean_text(paper.get("doi") or "", 160).strip()
+    ref = f"{author_str} ({year}). {title}."
+    if doi:
+        ref += f" https://doi.org/{doi}"
+    return ref
+
+
+def build_bibtex(papers: list[dict[str, Any]], generated_at: datetime | None = None) -> bytes:
+    """Generate a Mendeley/Zotero/LaTeX-compatible BibTeX (.bib) file."""
+    generated = generated_at or datetime.now(timezone.utc)
+    used_keys: set[str] = set()
+    blocks: list[str] = [
+        f"% SaringRiset AI — Extractive Literature Matrix Citations ({generated.strftime('%Y-%m-%d %H:%M UTC')})",
+        "% Import into Zotero, Mendeley, or LaTeX. Always verify bibliographic fields against source PDFs.",
+        "",
+    ]
+    for idx, paper in enumerate(papers, start=1):
+        key = _cite_key(paper, idx, used_keys)
+        authors = _split_authors(str(paper.get("authors") or ""))
+        author_field = " and ".join(_escape_bibtex(a) for a in authors) if authors else "Unknown Author"
+        title = _escape_bibtex(str(paper.get("title") or paper.get("filename") or "Untitled"))
+        year = re.sub(r"[^0-9]", "", str(paper.get("year") or ""))[:4]
+        doi = _clean_text(paper.get("doi") or "", 160).strip()
+        lang = "indonesian" if paper.get("language") == "id" else "english"
+        anchors = _page_anchors(paper)
+        lines = [
+            f"@article{{{key},",
+            f"  author   = {{{author_field}}},",
+            f"  title    = {{{{{title}}}}},",
+        ]
+        if year:
+            lines.append(f"  year     = {{{year}}},")
+        if doi:
+            lines.append(f"  doi      = {{{doi}}},")
+        lines.append(f"  language = {{{lang}}},")
+        lines.append(f"  note     = {{Extracted verbatim via SaringRiset AI; page anchors: {_escape_bibtex(anchors)}}}")
+        lines.append("}")
+        blocks.append("\n".join(lines))
+        blocks.append("")
+    return "\n".join(blocks).encode("utf-8")
+
+
+def build_ris(papers: list[dict[str, Any]], generated_at: datetime | None = None) -> bytes:
+    """Generate a standard RIS (.ris) citation file for Mendeley / Zotero / EndNote."""
+    _ = generated_at
+    records: list[str] = []
+    for paper in papers:
+        lines = ["TY  - JOUR"]
+        title = _clean_text(paper.get("title") or paper.get("filename") or "Untitled", 400).strip()
+        lines.append(f"TI  - {title}")
+        authors = _split_authors(str(paper.get("authors") or ""))
+        for author in authors:
+            lines.append(f"AU  - {author}")
+        year = re.sub(r"[^0-9]", "", str(paper.get("year") or ""))[:4]
+        if year:
+            lines.append(f"PY  - {year}")
+        doi = _clean_text(paper.get("doi") or "", 160).strip()
+        if doi:
+            lines.append(f"DO  - {doi}")
+        lines.append(f"LA  - {'id' if paper.get('language') == 'id' else 'en'}")
+        anchors = _page_anchors(paper)
+        lines.append(f"N1  - SaringRiset AI verbatim anchors: {anchors}")
+        lines.append("ER  - ")
+        records.append("\r\n".join(lines))
+    return ("\r\n\r\n".join(records) + "\r\n").encode("utf-8")
+
+
 def export_filename(fmt: str, generated_at: datetime | None = None) -> str:
     generated = generated_at or datetime.now(timezone.utc)
-    extension = "xlsx" if fmt == "xlsx" else "docx"
+    ext_map = {"xlsx": "xlsx", "docx": "docx", "bib": "bib", "ris": "ris"}
+    extension = ext_map.get(fmt, "xlsx")
     return f"SaringRiset_Literature_Matrix_{generated.strftime('%Y%m%d_%H%M')}.{extension}"
 
 

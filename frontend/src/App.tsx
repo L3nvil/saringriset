@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
 
 const Admin = lazy(() => import("./pages/Admin"));
+const Manual = lazy(() => import("./pages/Manual"));
 
 function RouteFallback() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/manual" element={<Manual />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

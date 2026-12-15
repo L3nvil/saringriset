@@ -9,10 +9,12 @@ credit consumption and code redemption are atomic even with multiple workers.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import secrets
 import sqlite3
 import threading
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -21,6 +23,15 @@ from typing import Any, Iterator
 from .config import settings
 
 _SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id            TEXT PRIMARY KEY,
+    identifier    TEXT NOT NULL UNIQUE,
+    display_name  TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    created_at    TEXT NOT NULL,
+    last_login_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
     id            TEXT PRIMARY KEY,
     created_at    TEXT NOT NULL,
@@ -51,11 +62,13 @@ CREATE TABLE IF NOT EXISTS access_codes (
 CREATE TABLE IF NOT EXISTS jobs (
     id            TEXT PRIMARY KEY,
     session_id    TEXT NOT NULL,
+    user_id       TEXT,
     created_at    TEXT NOT NULL,
     status        TEXT NOT NULL,
     paper_count   INTEGER NOT NULL DEFAULT 0,
     result_json   TEXT NOT NULL,
-    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS usage_logs (
@@ -119,7 +132,155 @@ def init_db(path: Path | None = None) -> None:
             return
         with get_conn(db_path) as conn:
             conn.executescript(_SCHEMA)
+            # Backwards-compatible migration for existing SQLite volumes (e.g. Railway).
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)").fetchall()}
+            if "user_id" not in cols:
+                conn.execute("ALTER TABLE jobs ADD COLUMN user_id TEXT")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_user ON jobs(user_id, created_at DESC)")
         _initialised_paths.add(key)
+
+
+# ---------------------------------------------------------------------------
+# Lightweight User Accounts (SQLite scrypt, zero external SMTP/OAuth deps)
+# ---------------------------------------------------------------------------
+def _normalize_identifier(identifier: str) -> str:
+    return identifier.strip().lower()
+
+
+def _hash_password(password: str, salt: bytes | None = None) -> str:
+    salt_bytes = salt or secrets.token_bytes(16)
+    derived = hashlib.scrypt(password.encode("utf-8"), salt=salt_bytes, n=2**14, r=8, p=1, dklen=32)
+    return f"scrypt${salt_bytes.hex()}${derived.hex()}"
+
+
+def _verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        scheme, salt_hex, hash_hex = stored_hash.split("$", 2)
+        if scheme != "scrypt":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(hash_hex)
+        actual = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
+
+
+def _user_public(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "identifier": row["identifier"],
+        "display_name": row["display_name"] or row["identifier"].split("@")[0],
+        "created_at": row["created_at"],
+        "last_login_at": row["last_login_at"],
+    }
+
+
+def create_user(identifier: str, password: str, display_name: str = "") -> dict[str, Any] | None:
+    """Create a user account. Returns ``None`` if identifier already exists."""
+    init_db()
+    norm = _normalize_identifier(identifier)
+    name = display_name.strip()[:80] or norm.split("@")[0][:80]
+    user_id = str(uuid.uuid4())
+    now = utcnow()
+    pw_hash = _hash_password(password)
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            existing = conn.execute("SELECT id FROM users WHERE identifier = ?", (norm,)).fetchone()
+            if existing:
+                conn.execute("ROLLBACK")
+                return None
+            conn.execute(
+                "INSERT INTO users (id, identifier, display_name, password_hash, created_at, last_login_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, norm, name, pw_hash, now, now),
+            )
+            conn.execute("COMMIT")
+            return {
+                "id": user_id,
+                "identifier": norm,
+                "display_name": name,
+                "created_at": now,
+                "last_login_at": now,
+            }
+        except sqlite3.IntegrityError:
+            conn.execute("ROLLBACK")
+            return None
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+
+
+def authenticate_user(identifier: str, password: str) -> dict[str, Any] | None:
+    init_db()
+    norm = _normalize_identifier(identifier)
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM users WHERE identifier = ?", (norm,)).fetchone()
+        if not row or not _verify_password(password, row["password_hash"]):
+            return None
+        now = utcnow()
+        conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, row["id"]))
+        payload = dict(row)
+        payload["last_login_at"] = now
+        return _user_public(payload)
+
+
+def get_user(user_id: str) -> dict[str, Any] | None:
+    init_db()
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            return None
+        jobs_count = conn.execute("SELECT COUNT(*) FROM jobs WHERE user_id = ?", (user_id,)).fetchone()[0]
+        user = _user_public(dict(row))
+        user["saved_jobs_count"] = int(jobs_count)
+        return user
+
+
+def attach_session_jobs_to_user(session_id: str | None, user_id: str) -> int:
+    """Attach anonymous jobs from the caller's browser session to their account."""
+    if not session_id:
+        return 0
+    init_db()
+    with get_conn() as conn:
+        cursor = conn.execute(
+            "UPDATE jobs SET user_id = ? WHERE session_id = ? AND user_id IS NULL",
+            (user_id, session_id),
+        )
+        return int(cursor.rowcount or 0)
+
+
+def delete_user_account(user_id: str, session_id: str | None = None) -> dict[str, Any]:
+    """UU PDP No. 27/2022 right-to-erasure for a registered account + saved jobs."""
+    init_db()
+    with get_conn() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            jobs_deleted = conn.execute(
+                "SELECT COUNT(*) FROM jobs WHERE user_id = ?", (user_id,)
+            ).fetchone()[0]
+            conn.execute("DELETE FROM jobs WHERE user_id = ?", (user_id,))
+            user_deleted = conn.execute("DELETE FROM users WHERE id = ?", (user_id,)).rowcount
+            logs_deleted = 0
+            if session_id:
+                fingerprint = session_fingerprint(session_id)
+                logs_deleted = conn.execute(
+                    "SELECT COUNT(*) FROM usage_logs WHERE session_hash = ?", (fingerprint,)
+                ).fetchone()[0]
+                conn.execute("DELETE FROM usage_logs WHERE session_hash = ?", (fingerprint,))
+                conn.execute("DELETE FROM jobs WHERE session_id = ?", (session_id,))
+            conn.execute("COMMIT")
+            return {
+                "deleted": True,
+                "account_deleted": bool(user_deleted),
+                "jobs_deleted": int(jobs_deleted),
+                "usage_logs_deleted": int(logs_deleted),
+                "message": "Akun dan seluruh matriks tersimpan telah dihapus permanen.",
+            }
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
 
 
 # ---------------------------------------------------------------------------
@@ -368,24 +529,31 @@ def list_access_codes(limit: int = 100, offset: int = 0) -> list[dict[str, Any]]
 # Jobs
 # ---------------------------------------------------------------------------
 def purge_expired_jobs(max_age_hours: int | None = None) -> int:
-    """Enforce the 24h retention TTL for uploaded-paper results."""
+    """Enforce the 24h retention TTL for anonymous uploaded-paper results."""
     init_db()
     hours = settings.data_ttl_hours if max_age_hours is None else max_age_hours
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).replace(microsecond=0).isoformat()
     with get_conn() as conn:
-        cursor = conn.execute("DELETE FROM jobs WHERE created_at < ?", (cutoff,))
+        cursor = conn.execute("DELETE FROM jobs WHERE user_id IS NULL AND created_at < ?", (cutoff,))
         return int(cursor.rowcount or 0)
 
 
-def save_job(job_id: str, session_id: str, result: dict[str, Any], status: str = "completed") -> None:
+def save_job(
+    job_id: str,
+    session_id: str,
+    result: dict[str, Any],
+    status: str = "completed",
+    user_id: str | None = None,
+) -> None:
     init_db()
     with get_conn() as conn:
         conn.execute(
-            "INSERT OR REPLACE INTO jobs (id, session_id, created_at, status, paper_count, result_json) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO jobs (id, session_id, user_id, created_at, status, paper_count, result_json) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 job_id,
                 session_id,
+                user_id,
                 utcnow(),
                 status,
                 len(result.get("papers", [])),
@@ -394,13 +562,19 @@ def save_job(job_id: str, session_id: str, result: dict[str, Any], status: str =
         )
 
 
-def get_job(session_id: str, job_id: str) -> dict[str, Any] | None:
+def get_job(session_id: str, job_id: str, user_id: str | None = None) -> dict[str, Any] | None:
     init_db()
     purge_expired_jobs()
     with get_conn() as conn:
-        row = conn.execute(
-            "SELECT * FROM jobs WHERE id = ? AND session_id = ?", (job_id, session_id)
-        ).fetchone()
+        if user_id:
+            row = conn.execute(
+                "SELECT * FROM jobs WHERE id = ? AND (user_id = ? OR session_id = ?)",
+                (job_id, user_id, session_id),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "SELECT * FROM jobs WHERE id = ? AND session_id = ?", (job_id, session_id)
+            ).fetchone()
     if not row:
         return None
     return {
@@ -408,20 +582,69 @@ def get_job(session_id: str, job_id: str) -> dict[str, Any] | None:
         "created_at": row["created_at"],
         "status": row["status"],
         "paper_count": row["paper_count"],
+        "user_id": row["user_id"],
         "result": json.loads(row["result_json"]),
     }
 
 
-def list_jobs(session_id: str, limit: int = 20) -> list[dict[str, Any]]:
+def list_jobs(session_id: str, limit: int = 25, user_id: str | None = None) -> list[dict[str, Any]]:
     init_db()
     purge_expired_jobs()
     with get_conn() as conn:
-        rows = conn.execute(
-            "SELECT id, created_at, status, paper_count FROM jobs "
-            "WHERE session_id = ? ORDER BY created_at DESC LIMIT ?",
-            (session_id, limit),
-        ).fetchall()
-    return [dict(row) for row in rows]
+        if user_id:
+            rows = conn.execute(
+                "SELECT id, created_at, status, paper_count, result_json FROM jobs "
+                "WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+                (user_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT id, created_at, status, paper_count, result_json FROM jobs "
+                "WHERE session_id = ? ORDER BY created_at DESC LIMIT ?",
+                (session_id, limit),
+            ).fetchall()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        title_preview = ""
+        model_used = ""
+        languages: list[str] = []
+        try:
+            parsed = json.loads(row["result_json"])
+            papers = parsed.get("papers") or []
+            if papers:
+                title_preview = str(papers[0].get("title") or papers[0].get("filename") or "")[:120]
+                model_used = str(papers[0].get("engine") or "")
+                languages = sorted({str(p.get("language") or "en") for p in papers})
+        except Exception:
+            pass
+        items.append(
+            {
+                "id": row["id"],
+                "created_at": row["created_at"],
+                "status": row["status"],
+                "paper_count": row["paper_count"],
+                "title_preview": title_preview,
+                "model_used": model_used,
+                "languages": languages,
+            }
+        )
+    return items
+
+
+def delete_job(job_id: str, session_id: str, user_id: str | None = None) -> bool:
+    init_db()
+    with get_conn() as conn:
+        if user_id:
+            cursor = conn.execute(
+                "DELETE FROM jobs WHERE id = ? AND (user_id = ? OR session_id = ?)",
+                (job_id, user_id, session_id),
+            )
+        else:
+            cursor = conn.execute(
+                "DELETE FROM jobs WHERE id = ? AND session_id = ?",
+                (job_id, session_id),
+            )
+        return bool(cursor.rowcount)
 
 
 # ---------------------------------------------------------------------------

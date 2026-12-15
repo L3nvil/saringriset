@@ -1,18 +1,20 @@
 export const ROLES = [
-  { key: "BACKGROUND", label: "Latar Belakang", short: "Latar", hint: "Konteks, masalah, celah penelitian" },
-  { key: "OBJECTIVE", label: "Tujuan", short: "Tujuan", hint: "Aim, purpose, pertanyaan penelitian" },
-  { key: "METHODS", label: "Metode", short: "Metode", hint: "Desain, sampel, instrumen, analisis" },
-  { key: "RESULTS", label: "Hasil", short: "Hasil", hint: "Temuan, angka, uji statistik" },
-  { key: "CONCLUSIONS", label: "Kesimpulan & Gap", short: "Kesimpulan", hint: "Implikasi, saran, keterbatasan" },
+  { key: "BACKGROUND", label: "Latar Belakang", short: "Background", hint: "Konteks, masalah, celah penelitian" },
+  { key: "OBJECTIVE", label: "Tujuan", short: "Objective", hint: "Aim, purpose, pertanyaan penelitian" },
+  { key: "METHODS", label: "Metode", short: "Methods", hint: "Desain, sampel, instrumen, analisis" },
+  { key: "RESULTS", label: "Hasil", short: "Results", hint: "Temuan, angka, uji statistik" },
+  { key: "CONCLUSIONS", label: "Kesimpulan & Gap", short: "Conclusions", hint: "Implikasi, saran, keterbatasan" },
 ] as const;
 
 export type RoleKey = (typeof ROLES)[number]["key"];
+export type ExportFormat = "xlsx" | "docx" | "bib" | "ris";
 
 export interface MatrixCell {
   text: string;
   page: number;
   confidence: number;
   sentence_index?: number;
+  all_scores?: Partial<Record<RoleKey, number>>;
 }
 
 export interface MatrixPaper {
@@ -22,6 +24,7 @@ export interface MatrixPaper {
   year?: string;
   doi?: string;
   page_count: number;
+  word_count?: number;
   language: string;
   language_label?: string;
   language_confidence?: number;
@@ -30,6 +33,7 @@ export interface MatrixPaper {
   sentence_count?: number;
   warnings?: string[];
   engine?: string;
+  requested_model?: string;
   roles: Partial<Record<RoleKey, MatrixCell[]>>;
 }
 
@@ -62,7 +66,10 @@ export interface AnalyzeResponse {
   errors: AnalyzeError[];
   balance: Balance;
   paywall: boolean;
+  paywall_enabled?: boolean;
   paywall_detail?: { balance: Balance; pack: Pack; message: string };
+  model_id?: string;
+  is_sample?: boolean;
   processed: number;
   requested: number;
   processing_ms: number;
@@ -78,6 +85,7 @@ export interface CreditsResponse {
 export interface PublicConfig {
   app_name: string;
   version: string;
+  paywall_enabled: boolean;
   wa_number: string;
   qris_image_url: string;
   pack_price_idr: number;
@@ -85,6 +93,93 @@ export interface PublicConfig {
   free_pdf_limit: number;
   max_pdf_mb: number;
   max_batch_files: number;
+}
+
+export interface ModelOption {
+  id: string;
+  label: string;
+  algorithm: string;
+  dataset: string;
+  accuracy: number | null;
+  macro_f1: number | null;
+  languages: string[];
+  available: boolean;
+  is_default: boolean;
+  description: string;
+}
+
+export interface PerClassMetric {
+  precision: number;
+  recall: number;
+  f1: number;
+  support: number;
+}
+
+export interface BenchmarkModel {
+  id: string;
+  name: string;
+  tag: string;
+  accuracy: number;
+  macro_f1: number;
+  weighted_f1: number;
+  target_met: boolean;
+  train_size: number;
+  test_size: number;
+  gpu: string;
+  highlight: boolean;
+  confusion_image: string | null;
+  per_class: Partial<Record<RoleKey, PerClassMetric>>;
+}
+
+export interface BenchmarkDataset {
+  id: string;
+  label: string;
+  source: string;
+  split_note: string;
+  models: BenchmarkModel[];
+}
+
+export interface BenchmarksResponse {
+  updated_at: string | null;
+  roles: RoleKey[];
+  datasets: Record<string, BenchmarkDataset>;
+}
+
+export interface UserAccount {
+  id: string;
+  identifier: string;
+  display_name: string;
+  created_at: string;
+  last_login_at: string;
+  saved_jobs_count?: number;
+}
+
+export interface AuthResponse {
+  user: UserAccount;
+  token: string;
+  token_type: string;
+  expires_in: number;
+  expires_at: number;
+  attached_jobs?: number;
+}
+
+export interface SavedJobSummary {
+  id: string;
+  created_at: string;
+  status: string;
+  paper_count: number;
+  title_preview: string;
+  model_used: string;
+  languages: string[];
+}
+
+export interface StoredJobDetail {
+  id: string;
+  created_at: string;
+  status: string;
+  paper_count: number;
+  user_id?: string | null;
+  result: AnalyzeResponse;
 }
 
 export interface AdminCode {
@@ -128,6 +223,9 @@ export interface AdminStats {
 }
 
 const SESSION_KEY = "saringriset.session.v1";
+export const USER_TOKEN_KEY = "saringriset.user.token.v1";
+export const ADMIN_TOKEN_KEY = "saringriset.admin.token";
+
 let memorySession = "";
 
 function randomId(): string {
@@ -155,7 +253,22 @@ export function getSessionId(): string {
   }
 }
 
-export const ADMIN_TOKEN_KEY = "saringriset.admin.token";
+export function getUserToken(): string | null {
+  try {
+    return localStorage.getItem(USER_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setUserToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(USER_TOKEN_KEY, token);
+    else localStorage.removeItem(USER_TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export class ApiError extends Error {
   status: number;
@@ -173,6 +286,7 @@ export class ApiError extends Error {
 
 interface RequestOptions extends RequestInit {
   adminToken?: string;
+  skipUserAuth?: boolean;
 }
 
 async function parseError(response: Response): Promise<ApiError> {
@@ -196,7 +310,14 @@ async function parseError(response: Response): Promise<ApiError> {
 function headersFor(options: RequestOptions): Headers {
   const headers = new Headers(options.headers);
   headers.set("X-Session-ID", getSessionId());
-  if (options.adminToken) headers.set("Authorization", `Bearer ${options.adminToken}`);
+  if (options.adminToken) {
+    headers.set("Authorization", `Bearer ${options.adminToken}`);
+  } else if (!options.skipUserAuth) {
+    const userToken = getUserToken();
+    if (userToken && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${userToken}`);
+    }
+  }
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -230,6 +351,9 @@ async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+// ---------------------------------------------------------------------------
+// Public config, models, benchmarks & credits
+// ---------------------------------------------------------------------------
 export function getPublicConfig(): Promise<PublicConfig> {
   return api<PublicConfig>("/api/config");
 }
@@ -238,17 +362,55 @@ export function getCredits(): Promise<CreditsResponse> {
   return api<CreditsResponse>("/api/credits");
 }
 
-export function analyzePdfs(files: File[], consent: boolean): Promise<AnalyzeResponse> {
+export function getModels(): Promise<{ active_tier: string; models: ModelOption[] }> {
+  return api("/api/models");
+}
+
+export function getBenchmarks(): Promise<BenchmarksResponse> {
+  return api<BenchmarksResponse>("/api/benchmarks");
+}
+
+// ---------------------------------------------------------------------------
+// Analysis & Jobs
+// ---------------------------------------------------------------------------
+export function analyzePdfs(
+  files: File[],
+  consent: boolean,
+  modelId = "auto",
+): Promise<AnalyzeResponse> {
   const form = new FormData();
   files.forEach((file) => form.append("files", file, file.name));
   const value = consent ? "true" : "false";
   form.append("consent", value);
   form.append("consent_accepted", value);
+  form.append("model_id", modelId);
   return api<AnalyzeResponse>("/api/analyze", {
     method: "POST",
     body: form,
-    headers: { "X-Consent-Version": "UU-PDP-27-2022-v1" },
+    headers: { "X-Consent-Version": "UU-PDP-27-2022-v2" },
   });
+}
+
+export function analyzeSample(
+  lang: "both" | "en" | "id" = "both",
+  modelId = "auto",
+): Promise<AnalyzeResponse> {
+  return api<AnalyzeResponse>("/api/analyze/sample", {
+    method: "POST",
+    body: JSON.stringify({ lang, model_id: modelId }),
+  });
+}
+
+export function listJobs(): Promise<{ jobs: SavedJobSummary[] }> {
+  return api("/api/jobs");
+}
+
+export function getJob(jobId: string): Promise<StoredJobDetail> {
+  return api(`/api/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export function deleteJob(jobId: string): Promise<{ deleted: boolean; job_id: string }> {
+  return api(`/api/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
 }
 
 export function redeemCode(code: string): Promise<CreditsResponse> {
@@ -269,6 +431,49 @@ export function deleteMyData(): Promise<{
   return api("/api/session/data", { method: "DELETE" });
 }
 
+// ---------------------------------------------------------------------------
+// Optional User Accounts
+// ---------------------------------------------------------------------------
+export function authRegister(payload: {
+  identifier: string;
+  password: string;
+  display_name?: string;
+}): Promise<AuthResponse> {
+  return api<AuthResponse>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipUserAuth: true,
+  });
+}
+
+export function authLogin(payload: {
+  identifier: string;
+  password: string;
+}): Promise<AuthResponse> {
+  return api<AuthResponse>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipUserAuth: true,
+  });
+}
+
+export function authMe(): Promise<{ user: UserAccount }> {
+  return api("/api/auth/me");
+}
+
+export function authDeleteAccount(): Promise<{
+  deleted: boolean;
+  account_deleted: boolean;
+  jobs_deleted: number;
+  usage_logs_deleted: number;
+  message: string;
+}> {
+  return api("/api/auth/account", { method: "DELETE" });
+}
+
+// ---------------------------------------------------------------------------
+// Exports (.xlsx, .docx, .bib, .ris) & APA 7th citation formatting
+// ---------------------------------------------------------------------------
 function filenameFromDisposition(header: string | null, fallback: string): string {
   if (!header) return fallback;
   const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header);
@@ -278,7 +483,7 @@ function filenameFromDisposition(header: string | null, fallback: string): strin
 }
 
 export async function exportMatrix(
-  format: "xlsx" | "docx",
+  format: ExportFormat,
   papers: MatrixPaper[],
   jobId?: string,
 ): Promise<void> {
@@ -303,6 +508,39 @@ export async function exportMatrix(
   window.setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+export function formatApa7(paper: MatrixPaper): string {
+  const raw = (paper.authors || "").split("·")[0].split("\n")[0].trim();
+  const parts = raw
+    ? raw
+        .split(/\s*(?:;|,\s*(?:and|dan)\s+|\s+(?:and|dan)\s+|,)\s*/i)
+        .map((s) => s.replace(/\s+/g, " ").replace(/^[.,;\s]+|[.,;\s]+$/g, ""))
+        .filter((s) => s.length >= 2 && !/^(department|faculty|universit|institut)\b/i.test(s))
+    : [];
+
+  let authorText = "Unknown Author.";
+  if (parts.length > 0) {
+    const formatted = parts.slice(0, 20).map((name) => {
+      const tokens = name.split(" ").filter(Boolean);
+      if (tokens.length < 2) return name;
+      const surname = tokens[tokens.length - 1];
+      const initials = tokens
+        .slice(0, -1)
+        .map((t) => `${t[0].toUpperCase()}.`)
+        .join(" ");
+      return `${surname}, ${initials}`;
+    });
+    if (formatted.length === 1) authorText = formatted[0];
+    else if (formatted.length === 2) authorText = `${formatted[0]}, & ${formatted[1]}`;
+    else authorText = `${formatted.slice(0, -1).join(", ")}, & ${formatted[formatted.length - 1]}`;
+  }
+
+  const yearMatch = (paper.year || "").match(/\d{4}/);
+  const year = yearMatch ? yearMatch[0] : "n.d.";
+  const title = (paper.title || paper.filename || "Untitled").trim().replace(/\.$/, "");
+  const doi = (paper.doi || "").trim();
+  return doi ? `${authorText} (${year}). ${title}. https://doi.org/${doi}` : `${authorText} (${year}). ${title}.`;
+}
+
 // ---------------------------------------------------------------------------
 // Admin
 // ---------------------------------------------------------------------------
@@ -314,6 +552,7 @@ export function adminLogin(password: string): Promise<{
   return api("/api/admin/login", {
     method: "POST",
     body: JSON.stringify({ password }),
+    skipUserAuth: true,
   });
 }
 

@@ -740,3 +740,185 @@ def test_xlsx_summary_formulas_and_docx_layout(client, sample_pdf):
     assert tbl.tblPr.find(qn("w:tblCellMar")) is not None
     footer_xml = document.sections[0].footer._element.xml
     assert "PAGE" in footer_xml and "NUMPAGES" in footer_xml
+
+
+# ---------------------------------------------------------------------------
+# Feature-flagged paywall, optional user accounts, multi-model, benchmarks,
+# 1-click sample demo, and BibTeX/RIS citation exports
+# ---------------------------------------------------------------------------
+def test_paywall_disabled_bypasses_402_and_reports_config(client, sample_pdf):
+    from app.config import settings
+
+    original = settings.paywall_enabled
+    object.__setattr__(settings, "paywall_enabled", False)
+    try:
+        cfg = client.get("/api/config").json()
+        assert cfg["paywall_enabled"] is False
+        session_id = _new_session()
+        for _ in range(3):
+            res = upload_files(client, [sample_pdf], session_id)
+            assert res.status_code == 200, res.text
+            assert res.json()["paywall"] is False
+            assert res.json()["paywall_enabled"] is False
+    finally:
+        object.__setattr__(settings, "paywall_enabled", original)
+
+
+def test_user_auth_register_login_history_and_uupdp_account_delete(client, sample_pdf):
+    from app.rate_limit import reset_all_limiters
+
+    reset_all_limiters()
+    anon_session = _new_session()
+    first = upload_files(client, [sample_pdf], anon_session)
+    assert first.status_code == 200
+    job_id = first.json()["job_id"]
+
+    identifier = f"student-{uuid.uuid4().hex[:8]}@binus.ac.id"
+    reg = client.post(
+        "/api/auth/register",
+        headers=session_headers(anon_session),
+        json={"identifier": identifier, "password": "strong-password-123", "display_name": "Budi"},
+    )
+    assert reg.status_code == 201, reg.text
+    reg_body = reg.json()
+    assert reg_body["attached_jobs"] == 1
+    assert reg_body["token"].startswith("u1.")
+
+    # Duplicate registration is rejected with 409
+    dup = client.post(
+        "/api/auth/register",
+        json={"identifier": identifier.upper(), "password": "strong-password-123"},
+    )
+    assert dup.status_code == 409
+
+    # Login from a completely different device/session retrieves the saved job
+    other_session = _new_session()
+    login = client.post(
+        "/api/auth/login",
+        headers=session_headers(other_session),
+        json={"identifier": identifier, "password": "strong-password-123"},
+    )
+    assert login.status_code == 200, login.text
+    user_token = login.json()["token"]
+    auth_headers = {**session_headers(other_session), "Authorization": f"Bearer {user_token}"}
+
+    me = client.get("/api/auth/me", headers=auth_headers)
+    assert me.status_code == 200
+    assert me.json()["user"]["saved_jobs_count"] == 1
+
+    jobs = client.get("/api/jobs", headers=auth_headers)
+    assert jobs.status_code == 200
+    assert any(j["id"] == job_id for j in jobs.json()["jobs"])
+
+    fetched = client.get(f"/api/jobs/{job_id}", headers=auth_headers)
+    assert fetched.status_code == 200
+    assert fetched.json()["id"] == job_id
+
+    # Delete a single saved job
+    del_job = client.delete(f"/api/jobs/{job_id}", headers=auth_headers)
+    assert del_job.status_code == 200
+    assert del_job.json()["deleted"] is True
+
+    # Upload another job while authenticated, then delete entire account (UU PDP)
+    second = client.post(
+        "/api/analyze",
+        headers=auth_headers,
+        files=[("files", (sample_pdf.name, sample_pdf.read_bytes(), "application/pdf"))],
+        data={"consent": "true"},
+    )
+    assert second.status_code == 200
+    second_job_id = second.json()["job_id"]
+
+    purged = client.delete("/api/auth/account", headers=auth_headers)
+    assert purged.status_code == 200
+    assert purged.json()["account_deleted"] is True
+    assert purged.json()["jobs_deleted"] >= 1
+    assert client.get("/api/auth/me", headers=auth_headers).status_code == 401
+    assert client.get(f"/api/jobs/{second_job_id}", headers=auth_headers).status_code == 404
+
+
+def test_models_endpoint_and_model_id_selection(client, sample_pdf):
+    models_res = client.get("/api/models")
+    assert models_res.status_code == 200
+    models = {m["id"]: m for m in models_res.json()["models"]}
+    assert "auto" in models and "heuristic" in models
+    assert models["pubmed-svm"]["available"] is True
+    assert models["csabstruct-svm"]["available"] is True
+    assert models["tfidf-rf"]["available"] is True
+
+    session_id = _new_session()
+    for chosen in ("pubmed-svm", "tfidf-rf"):
+        res = client.post(
+            "/api/analyze",
+            headers=session_headers(session_id),
+            files=[("files", (sample_pdf.name, sample_pdf.read_bytes(), "application/pdf"))],
+            data={"consent": "true", "model_id": chosen},
+        )
+        assert res.status_code == 200, res.text
+        paper = res.json()["papers"][0]
+        assert paper["requested_model"] == chosen
+        assert paper["word_count"] > 50
+        any_cell = next(c for cells in paper["roles"].values() for c in cells)
+        assert set(any_cell["all_scores"].keys()) == set(ROLES)
+        assert abs(sum(any_cell["all_scores"].values()) - 1.0) < 0.02
+
+    invalid = client.post(
+        "/api/analyze",
+        headers=session_headers(_new_session()),
+        files=[("files", (sample_pdf.name, sample_pdf.read_bytes(), "application/pdf"))],
+        data={"consent": "true", "model_id": "nonexistent-llm"},
+    )
+    assert invalid.status_code == 400
+    assert invalid.json()["detail"]["code"] == "INVALID_MODEL"
+
+
+def test_benchmarks_endpoint_returns_real_metrics_and_per_class(client):
+    res = client.get("/api/benchmarks")
+    assert res.status_code == 200
+    body = res.json()
+    pubmed = body["datasets"]["pubmed"]["models"]
+    cs = body["datasets"]["csabstruct"]["models"]
+    assert pubmed[0]["id"] == "scibert-doc"
+    assert pubmed[0]["accuracy"] >= 93.0
+    assert pubmed[0]["confusion_image"] == "/benchmarks/confusion_pubmed_scibert_doc.png"
+    assert set(pubmed[0]["per_class"].keys()) == set(ROLES)
+    assert cs[0]["id"] == "ensemble-seq-doc"
+    assert cs[0]["accuracy"] >= 84.5
+    assert cs[0]["confusion_image"] == "/benchmarks/confusion_csabstruct_ensemble.png"
+
+
+def test_sample_analyze_and_bib_ris_exports(client):
+    session_id = _new_session()
+    res = client.post(
+        "/api/analyze/sample",
+        headers=session_headers(session_id),
+        json={"lang": "both", "model_id": "auto"},
+    )
+    assert res.status_code == 200, res.text
+    payload = res.json()
+    assert payload["is_sample"] is True
+    assert payload["processed"] == 2
+    assert {p["language"] for p in payload["papers"]} == {"en", "id"}
+    assert all(p.get("doi") for p in payload["papers"])
+    # Zero credit cost for sample demo
+    assert payload["balance"]["free_remaining"] == 2
+
+    job_id = payload["job_id"]
+    bib = client.get(f"/api/jobs/{job_id}/export?format=bib", headers=session_headers(session_id))
+    assert bib.status_code == 200
+    assert "x-bibtex" in bib.headers["content-type"]
+    assert "@article{" in bib.text
+    assert "10.1016/j.saringriset.2025.0104" in bib.text
+
+    ris = client.get(f"/api/jobs/{job_id}/export/ris", headers=session_headers(session_id))
+    assert ris.status_code == 200
+    assert "TY  - JOUR" in ris.text
+    assert "DO  - 10.22146/saringriset.sinta.2025.088" in ris.text
+    assert "ER  - " in ris.text
+
+    post_bib = client.post(
+        "/api/export/bib",
+        headers=session_headers(session_id),
+        json={"papers": payload["papers"]},
+    )
+    assert post_bib.status_code == 200 and "@article{" in post_bib.text

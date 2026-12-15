@@ -151,9 +151,17 @@ analyze_limiter = SlidingWindowLimiter(
     error_message="Terlalu banyak permintaan analisis dari jaringan ini. Tunggu beberapa menit lalu coba lagi.",
 )
 
+auth_limiter = SlidingWindowLimiter(
+    max_events=15,
+    window_seconds=300,
+    error_code="AUTH_RATE_LIMIT",
+    error_message="Terlalu banyak percobaan login atau pendaftaran. Coba lagi dalam beberapa menit.",
+)
+
 
 def reset_all_limiters() -> None:
     """Reset all in-memory rate limiters (intended for automated tests)."""
     admin_auth_limiter.reset()
     redeem_limiter.reset()
     analyze_limiter.reset()
+    auth_limiter.reset()

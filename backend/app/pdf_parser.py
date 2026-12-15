@@ -195,6 +195,7 @@ class ParsedPaper:
     authors: str = ""
     year: str = ""
     doi: str = ""
+    word_count: int = 0
     page_hashes: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -213,6 +214,7 @@ class ParsedPaper:
             "authors": self.authors,
             "year": self.year,
             "doi": self.doi,
+            "word_count": self.word_count,
             "source_sha256": self.source_sha256,
             "page_hashes": self.page_hashes,
             "sentence_count": len(self.sentences),
@@ -636,6 +638,7 @@ def parse_pdf_bytes(
         )
 
     language, language_confidence = detect_language(" ".join(pages))
+    word_count = sum(len(page_text.split()) for page_text in pages)
     return ParsedPaper(
         filename=filename,
         page_count=len(pages),
@@ -648,6 +651,7 @@ def parse_pdf_bytes(
         authors=authors,
         year=year,
         doi=doi,
+        word_count=word_count,
         page_hashes=page_hashes,
         warnings=warnings,
     )

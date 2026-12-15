@@ -1,11 +1,12 @@
-"""Upload, extractive analysis, exports, and UU PDP data-deletion endpoints."""
+"""Upload, extractive analysis, sample demo, models/benchmarks, exports, and UU PDP endpoints."""
 from __future__ import annotations
 
+import json
 import re
 import time
 import uuid
 from datetime import datetime, timezone
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
@@ -16,13 +17,42 @@ from starlette.concurrency import run_in_threadpool
 from .. import database
 from ..config import settings
 from ..deps import error_detail, get_session_id, paywall_payload
-from ..exporter import build_docx, build_xlsx, export_filename
+from ..exporter import build_bibtex, build_docx, build_ris, build_xlsx, export_filename
 from ..inference import ROLES, get_engine
 from ..pdf_parser import PDFParseError, parse_pdf_bytes
 from ..rate_limit import analyze_limiter, client_ip
+from .auth import get_optional_user
 
 router = APIRouter(prefix="/api", tags=["analyze"])
 _JOB_ID_RE = re.compile(r"^[0-9a-fA-F-]{32,40}$")
+_SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
+_EXPORT_FMT = Literal["xlsx", "docx", "bib", "ris"]
+_PUBLIC_CM_FILES = {
+    "confusion_pubmed_scibert_doc.png",
+    "confusion_pubmed_tfidf_svm.png",
+    "confusion_pubmed_scibert.png",
+    "confusion_pubmed_tfidf_rf.png",
+    "confusion_csabstruct_ensemble.png",
+    "confusion_csabstruct_scibert_doc_csabstruct.png",
+    "confusion_csabstruct_deberta_v3_large_doc_csabstruct.png",
+    "confusion_csabstruct_tfidf_svm.png",
+}
+
+_BENCHMARK_LABELS: dict[tuple[str, str], tuple[str, str]] = {
+    ("pubmed", "scibert-doc"): ("SciBERT-doc (BiGRU, L4 BF16)", "Best"),
+    ("pubmed", "tfidf-svm"): ("TF-IDF + LinearSVM", "Cloud API · 2 ms"),
+    ("pubmed", "scibert"): ("SciBERT INT8 ONNX", "Docker Tier-1"),
+    ("pubmed", "tfidf-rf"): ("TF-IDF + RandomForest", "Tree baseline"),
+    ("csabstruct", "ensemble-seq-doc"): ("7-Backbone Calibrated Ensemble", "+1.7 pts vs SOTA"),
+    ("csabstruct", "ensemble-seq-doc-oof"): ("5-Fold OOF Calibrated Ensemble", "OOF verified"),
+    ("csabstruct", "scibert_doc_csabstruct"): ("SciBERT-doc (110M, single)", "Best single"),
+    ("csabstruct", "deberta_v3_large_doc_csabstruct"): ("DeBERTa-v3-large-doc", "Best Macro-F1"),
+    ("csabstruct", "roberta_large_doc_csabstruct"): ("RoBERTa-large-doc", "Encoder"),
+    ("csabstruct", "scideberta_doc_csabstruct"): ("SciDeBERTa-doc", "Encoder"),
+    ("csabstruct", "specter2_doc_csabstruct"): ("SPECTER2-doc", "Scientific"),
+    ("csabstruct", "electra_large_doc_csabstruct"): ("ELECTRA-large-doc", "Encoder"),
+    ("csabstruct", "tfidf-svm"): ("TF-IDF + LinearSVM", "CPU baseline"),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -35,6 +65,7 @@ class MatrixCell(BaseModel):
     page: int = Field(ge=1, le=10_000)
     confidence: float = Field(ge=0.0, le=1.0)
     sentence_index: int | None = None
+    all_scores: dict[str, float] | None = None
 
 
 class MatrixPaper(BaseModel):
@@ -46,11 +77,13 @@ class MatrixPaper(BaseModel):
     year: str = Field(default="", max_length=8)
     doi: str = Field(default="", max_length=200)
     page_count: int = Field(default=0, ge=0, le=10_000)
+    word_count: int = Field(default=0, ge=0, le=2_000_000)
     language: str = Field(default="en", max_length=8)
     language_label: str | None = Field(default=None, max_length=20)
     language_confidence: float | None = None
     source_sha256: str | None = Field(default=None, max_length=64)
     page_hashes: list[str] = Field(default_factory=list, max_length=100)
+    engine: str | None = Field(default=None, max_length=80)
     roles: dict[str, list[MatrixCell]]
 
     @field_validator("roles")
@@ -78,6 +111,11 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
+class SampleAnalyzeRequest(BaseModel):
+    lang: Literal["both", "en", "id"] = "both"
+    model_id: str = Field(default="auto", max_length=40)
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -88,22 +126,40 @@ def _clean_filename(name: str | None) -> str:
     return (base or "paper.pdf")[:180]
 
 
-def _classify_one(data: bytes, filename: str) -> dict[str, Any]:
+def _classify_one(data: bytes, filename: str, model_id: str = "auto") -> dict[str, Any]:
     parsed = parse_pdf_bytes(
         data,
         filename,
         max_bytes=settings.max_pdf_bytes,
         max_pages=settings.max_pages,
     )
-    return get_engine().classify_paper(parsed, settings.top_sentences_per_role)
+    return get_engine().classify_paper(parsed, settings.top_sentences_per_role, model_id=model_id)
+
+
+def _validate_model_id(model_id: str) -> str:
+    normalized = (model_id or "auto").strip().lower()
+    if normalized in {"", "auto"}:
+        return "auto"
+    available = {m["id"] for m in get_engine().list_models() if m["available"]}
+    if normalized not in available:
+        raise HTTPException(
+            status_code=400,
+            detail=error_detail(
+                "INVALID_MODEL",
+                f"Model '{model_id}' tidak tersedia. Pilihan aktif: {', '.join(sorted(available))}.",
+            ),
+        )
+    return normalized
 
 
 def _export_response(content: bytes, fmt: str) -> Response:
-    media_type = (
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        if fmt == "xlsx"
-        else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    )
+    media_types = {
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "bib": "application/x-bibtex; charset=utf-8",
+        "ris": "application/x-research-info-systems; charset=utf-8",
+    }
+    media_type = media_types.get(fmt, "application/octet-stream")
     filename = export_filename(fmt)
     return Response(
         content=content,
@@ -117,7 +173,114 @@ def _export_response(content: bytes, fmt: str) -> Response:
 
 
 # ---------------------------------------------------------------------------
-# Analysis
+# Models & Benchmarks (LO 5 — Multi-Algorithm Transparency)
+# ---------------------------------------------------------------------------
+@router.get("/models")
+def list_models() -> dict[str, Any]:
+    engine = get_engine()
+    return {
+        "active_tier": engine.active_tier,
+        "models": engine.list_models(),
+    }
+
+
+@router.get("/benchmarks")
+def get_benchmarks() -> dict[str, Any]:
+    path = settings.metrics_json_path
+    if not path.exists():
+        return {"datasets": {}, "updated_at": None}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {"datasets": {}, "updated_at": None}
+
+    latest_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    for run in raw.get("runs", []):
+        if run.get("status") != "completed":
+            continue
+        ds = str(run.get("dataset") or "").lower()
+        model = str(run.get("model") or "")
+        if ds not in {"pubmed", "csabstruct"}:
+            continue
+        if (ds, model) not in _BENCHMARK_LABELS:
+            continue
+        metrics = run.get("metrics") or {}
+        if "accuracy" not in metrics:
+            continue
+        latest_by_key[(ds, model)] = run
+
+    datasets: dict[str, dict[str, Any]] = {}
+    for ds_key, ds_meta in (
+        (
+            "pubmed",
+            {
+                "id": "pubmed",
+                "label": "PubMed 20k RCT",
+                "source": "pietrolesci/pubmed-20k-rct (Hugging Face)",
+                "split_note": "29,578 test sentences · doc-disjoint · >=85% target met",
+            },
+        ),
+        (
+            "csabstruct",
+            {
+                "id": "csabstruct",
+                "label": "CSAbstruct",
+                "source": "CSAbstruct (Cohan et al., 2019)",
+                "split_note": "1,349 test sentences · doc-disjoint · Cohan-2019 SOTA 83.1%",
+            },
+        ),
+    ):
+        models_out: list[dict[str, Any]] = []
+        for (ds, model_key), run in latest_by_key.items():
+            if ds != ds_key:
+                continue
+            metrics = run.get("metrics") or {}
+            label, tag = _BENCHMARK_LABELS[(ds, model_key)]
+            cm_raw = str(run.get("confusion_matrix") or "")
+            cm_name = Path(cm_raw).name if cm_raw else ""
+            cm_url = f"/benchmarks/{cm_name}" if cm_name in _PUBLIC_CM_FILES else None
+            per_class_raw = metrics.get("per_class") or {}
+            per_class = {
+                role: {
+                    "precision": round(float(per_class_raw.get(role, {}).get("precision", 0.0)), 4),
+                    "recall": round(float(per_class_raw.get(role, {}).get("recall", 0.0)), 4),
+                    "f1": round(float(per_class_raw.get(role, {}).get("f1", 0.0)), 4),
+                    "support": int(per_class_raw.get(role, {}).get("support", 0)),
+                }
+                for role in ROLES
+                if role in per_class_raw
+            }
+            env = run.get("environment") or {}
+            models_out.append(
+                {
+                    "id": model_key,
+                    "name": label,
+                    "tag": tag,
+                    "accuracy": round(float(metrics.get("accuracy", 0.0)) * 100, 2),
+                    "macro_f1": round(float(metrics.get("macro_f1", 0.0)) * 100, 2),
+                    "weighted_f1": round(float(metrics.get("weighted_f1", 0.0)) * 100, 2),
+                    "target_met": bool(metrics.get("target_met", False)),
+                    "train_size": int(run.get("train_size") or 0),
+                    "test_size": int(run.get("test_size") or 0),
+                    "gpu": env.get("gpu") or ("CPU" if not env.get("cuda") else "GPU"),
+                    "confusion_image": cm_url,
+                    "per_class": per_class,
+                }
+            )
+        models_out.sort(key=lambda item: item["accuracy"], reverse=True)
+        for idx, item in enumerate(models_out):
+            item["highlight"] = idx == 0
+        datasets[ds_key] = {**ds_meta, "models": models_out}
+
+    return {
+        "updated_at": raw.get("updated_at"),
+        "roles": list(ROLES),
+        "datasets": datasets,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Analysis (Real Upload + 1-Click Bundled Sample Demo)
 # ---------------------------------------------------------------------------
 @router.post("/analyze")
 async def analyze_pdfs(
@@ -125,7 +288,9 @@ async def analyze_pdfs(
     files: list[UploadFile] = File(..., description="Satu atau lebih PDF"),
     consent: bool = Form(False),
     consent_accepted: bool = Form(False),
+    model_id: str = Form("auto"),
     session_id: str = Depends(get_session_id),
+    user: dict[str, Any] | None = Depends(get_optional_user),
     x_consent_version: str | None = Header(default=None, alias="X-Consent-Version"),
 ) -> JSONResponse:
     started = time.perf_counter()
@@ -149,8 +314,9 @@ async def analyze_pdfs(
             ),
         )
 
+    chosen_model = _validate_model_id(model_id)
     balance = database.ensure_session(session_id, consent=True)
-    if balance["total_remaining"] < 1:
+    if settings.paywall_enabled and balance["total_remaining"] < 1:
         return JSONResponse(status_code=402, content={"detail": paywall_payload(balance)})
 
     generated_at = datetime.now(timezone.utc)
@@ -188,23 +354,24 @@ async def analyze_pdfs(
                 continue
 
             try:
-                paper = await run_in_threadpool(_classify_one, data, filename)
+                paper = await run_in_threadpool(_classify_one, data, filename, chosen_model)
             finally:
                 # Immediately drop raw PDF bytes from memory after extraction (UU PDP minimization).
                 data = b""
-            # Spend only after successful parsing and classification.  The
-            # atomic update prevents two tabs from spending the same credit.
-            new_balance = database.consume_credit(session_id)
-            if new_balance is None:
-                paywall = True
-                errors.append(
-                    {
-                        "filename": filename,
-                        "code": "PAYWALL",
-                        "message": "Kuota habis saat batch diproses. PDF ini tidak dikenai biaya.",
-                    }
-                )
-                break
+
+            if settings.paywall_enabled:
+                # Spend only after successful parsing and classification.
+                new_balance = database.consume_credit(session_id)
+                if new_balance is None:
+                    paywall = True
+                    errors.append(
+                        {
+                            "filename": filename,
+                            "code": "PAYWALL",
+                            "message": "Kuota habis saat batch diproses. PDF ini tidak dikenai biaya.",
+                        }
+                    )
+                    break
             papers.append(paper)
         except PDFParseError as exc:
             errors.append({"filename": filename, "code": "PDF_PARSE_ERROR", "message": str(exc)})
@@ -237,11 +404,14 @@ async def analyze_pdfs(
         "errors": errors,
         "balance": final_balance,
         "paywall": paywall,
+        "paywall_enabled": settings.paywall_enabled,
+        "model_id": chosen_model,
         "processed": len(papers),
         "requested": len(files),
         "processing_ms": round((time.perf_counter() - started) * 1000),
     }
-    database.save_job(job_id, session_id, result)
+    user_id = user["id"] if user else None
+    database.save_job(job_id, session_id, result, user_id=user_id)
     database.record_event(
         "analyze",
         session_id,
@@ -251,6 +421,7 @@ async def analyze_pdfs(
             "errors": len(errors),
             "paywall": paywall,
             "tier": papers[0].get("engine", "unknown"),
+            "model_id": chosen_model,
             "consent_version": x_consent_version or "v1",
         },
     )
@@ -259,14 +430,75 @@ async def analyze_pdfs(
     return JSONResponse(status_code=200, content=result)
 
 
+@router.post("/analyze/sample")
+async def analyze_sample_pdfs(
+    payload: SampleAnalyzeRequest,
+    request: Request,
+    session_id: str = Depends(get_session_id),
+    user: dict[str, Any] | None = Depends(get_optional_user),
+) -> JSONResponse:
+    """Run real extraction on bundled EN/ID sample PDFs with zero credit cost."""
+    started = time.perf_counter()
+    analyze_limiter.hit(client_ip(request), limit=settings.analyze_rate_limit)
+    chosen_model = _validate_model_id(payload.model_id)
+
+    sample_files: list[Path] = []
+    if payload.lang in {"id", "both"}:
+        sample_files.append(_SAMPLES_DIR / "sample_id_stres_akademik.pdf")
+    if payload.lang in {"en", "both"}:
+        sample_files.append(_SAMPLES_DIR / "sample_en_academic_stress.pdf")
+    existing = [p for p in sample_files if p.exists()]
+    if not existing:
+        raise HTTPException(
+            status_code=404,
+            detail=error_detail("SAMPLES_MISSING", "File contoh PDF tidak ditemukan di server."),
+        )
+
+    balance = database.ensure_session(session_id, consent=True)
+    papers: list[dict[str, Any]] = []
+    for path in existing:
+        paper = await run_in_threadpool(_classify_one, path.read_bytes(), path.name, chosen_model)
+        papers.append(paper)
+
+    generated_at = datetime.now(timezone.utc)
+    job_id = str(uuid.uuid4())
+    result = {
+        "job_id": job_id,
+        "generated_at": generated_at.isoformat(),
+        "papers": papers,
+        "errors": [],
+        "balance": balance,
+        "paywall": False,
+        "paywall_enabled": settings.paywall_enabled,
+        "model_id": chosen_model,
+        "is_sample": True,
+        "processed": len(papers),
+        "requested": len(existing),
+        "processing_ms": round((time.perf_counter() - started) * 1000),
+    }
+    user_id = user["id"] if user else None
+    database.save_job(job_id, session_id, result, user_id=user_id)
+    database.record_event(
+        "sample_analyze",
+        session_id,
+        job_id,
+        {"lang": payload.lang, "papers": len(papers), "model_id": chosen_model},
+    )
+    return JSONResponse(status_code=200, content=result)
+
+
 @router.get("/jobs/{job_id}")
-def get_job(job_id: str, session_id: str = Depends(get_session_id)) -> dict[str, Any]:
+def get_job(
+    job_id: str,
+    session_id: str = Depends(get_session_id),
+    user: dict[str, Any] | None = Depends(get_optional_user),
+) -> dict[str, Any]:
     if not _JOB_ID_RE.match(job_id):
         raise HTTPException(
             status_code=404,
             detail=error_detail("JOB_NOT_FOUND", "Job tidak ditemukan untuk sesi ini."),
         )
-    job = database.get_job(session_id, job_id)
+    job = database.get_job(session_id, job_id, user_id=user["id"] if user else None)
     if not job:
         raise HTTPException(
             status_code=404,
@@ -275,23 +507,52 @@ def get_job(job_id: str, session_id: str = Depends(get_session_id)) -> dict[str,
     return job
 
 
+@router.delete("/jobs/{job_id}")
+def delete_job(
+    job_id: str,
+    session_id: str = Depends(get_session_id),
+    user: dict[str, Any] | None = Depends(get_optional_user),
+) -> dict[str, Any]:
+    if not _JOB_ID_RE.match(job_id):
+        raise HTTPException(
+            status_code=404,
+            detail=error_detail("JOB_NOT_FOUND", "Job tidak ditemukan untuk sesi ini."),
+        )
+    deleted = database.delete_job(job_id, session_id, user_id=user["id"] if user else None)
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail=error_detail("JOB_NOT_FOUND", "Job tidak ditemukan untuk sesi ini."),
+        )
+    return {"deleted": True, "job_id": job_id}
+
+
 @router.get("/jobs")
-def list_jobs(session_id: str = Depends(get_session_id)) -> dict[str, Any]:
-    return {"jobs": database.list_jobs(session_id)}
+def list_jobs(
+    session_id: str = Depends(get_session_id),
+    user: dict[str, Any] | None = Depends(get_optional_user),
+) -> dict[str, Any]:
+    return {"jobs": database.list_jobs(session_id, user_id=user["id"] if user else None)}
 
 
 # ---------------------------------------------------------------------------
-# Exports
+# Exports (.xlsx, .docx, .bib, .ris)
 # ---------------------------------------------------------------------------
 async def _build_export(fmt: str, papers: list[dict[str, Any]]) -> Response:
-    builder = build_xlsx if fmt == "xlsx" else build_docx
+    builders = {
+        "xlsx": build_xlsx,
+        "docx": build_docx,
+        "bib": build_bibtex,
+        "ris": build_ris,
+    }
+    builder = builders[fmt]
     content = await run_in_threadpool(builder, papers)
     return _export_response(content, fmt)
 
 
 @router.post("/export/{fmt}")
 async def export_matrix(
-    fmt: Literal["xlsx", "docx"],
+    fmt: _EXPORT_FMT,
     payload: ExportRequest,
     session_id: str = Depends(get_session_id),
 ) -> Response:
@@ -308,29 +569,33 @@ async def export_matrix(
 @router.get("/jobs/{job_id}/export/{fmt}")
 async def export_job(
     job_id: str,
-    fmt: Literal["xlsx", "docx"],
+    fmt: _EXPORT_FMT,
     session_id: str = Depends(get_session_id),
+    user: dict[str, Any] | None = Depends(get_optional_user),
 ) -> Response:
-    return await _export_stored_job(job_id, fmt, session_id)
+    return await _export_stored_job(job_id, fmt, session_id, user["id"] if user else None)
 
 
 @router.get("/jobs/{job_id}/export")
 async def export_job_query(
     job_id: str,
-    format: Literal["xlsx", "docx"] = "xlsx",
+    format: _EXPORT_FMT = "xlsx",
     session_id: str = Depends(get_session_id),
+    user: dict[str, Any] | None = Depends(get_optional_user),
 ) -> Response:
-    """Spec-compatible alias: GET /api/jobs/{id}/export?format=xlsx|docx."""
-    return await _export_stored_job(job_id, format, session_id)
+    """Spec-compatible alias: GET /api/jobs/{id}/export?format=xlsx|docx|bib|ris."""
+    return await _export_stored_job(job_id, format, session_id, user["id"] if user else None)
 
 
-async def _export_stored_job(job_id: str, fmt: str, session_id: str) -> Response:
+async def _export_stored_job(
+    job_id: str, fmt: str, session_id: str, user_id: str | None = None
+) -> Response:
     if not _JOB_ID_RE.match(job_id):
         raise HTTPException(
             status_code=404,
             detail=error_detail("JOB_NOT_FOUND", "Job tidak ditemukan untuk sesi ini."),
         )
-    job = database.get_job(session_id, job_id)
+    job = database.get_job(session_id, job_id, user_id=user_id)
     if not job:
         raise HTTPException(
             status_code=404,
@@ -353,39 +618,37 @@ async def _export_stored_job(job_id: str, fmt: str, session_id: str) -> Response
 def privacy_notice() -> dict[str, Any]:
     return {
         "regulation": "Undang-Undang Republik Indonesia Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi",
-        "version": "2026-01",
+        "version": "2026-02",
         "controller": "SaringRiset AI",
         "summary": (
             "Kami memproses PDF yang Anda unggah hanya untuk mengekstrak kalimat dan menyusun "
             "matriks literatur. Tidak ada PDF atau potongan teks yang dikirim ke penyedia LLM."
         ),
         "data_collected": [
-            "Nama file PDF dan isi teks yang diekstrak (disimpan sementara di server untuk ekspor dan audit).",
-            "ID sesi acak di browser Anda (bukan akun) untuk menghitung kuota gratis dan menyimpan kredit.",
+            "Nama file PDF dan isi teks yang diekstrak (raw PDF langsung dihapus; matriks anonim dihapus otomatis 24 jam).",
+            "ID sesi acak di browser Anda, atau akun opsional (username/email + hash kata sandi scrypt) jika Anda memilih menyimpan riwayat.",
             "Log penggunaan anonim: jenis peristiwa, jumlah paper, tier model, dan waktu.",
         ],
         "not_collected": [
-            "Nama, email, NIK, atau nomor telepon (kecuali Anda menghubungi WhatsApp secara sukarela).",
+            "NIK, nomor telepon, atau profil biometrik.",
             "Riwayat pembayaran atau data kartu; pembayaran QRIS diproses di luar aplikasi ini.",
         ],
         "purposes": [
-            "Menyediakan matriks literatur ekstraktif dan ekspor .xlsx/.docx.",
-            "Menghitung kuota gratis dan kredit paket.",
-            "Mencegah penyalahgunaan kuota dan menjaga keamanan layanan.",
+            "Menyediakan matriks literatur ekstraktif dan ekspor .xlsx/.docx/.bib/.ris.",
+            "Menyimpan riwayat matriks secara opsional lintas perangkat bagi pengguna yang membuat akun.",
+            "Menjaga keamanan layanan dari penyalahgunaan.",
         ],
         "retention": (
-            "Hasil job disimpan agar Anda dapat mengunduh ulang. Anda dapat menghapus semuanya "
-            "kapan saja dengan satu klik; penghapusan menghapus job, isi teks, sesi, dan log anonim "
-            "yang terkait. Kode akses yang sudah dipakai tetap ditandai terpakai agar tidak dapat digunakan ulang."
+            "Hasil job anonim dihapus otomatis setelah 24 jam. Pengguna terdaftar dapat menghapus satu job "
+            "atau seluruh akun dan data kapan saja dengan satu klik."
         ),
         "rights": [
-            "Akses dan ekspor data Anda melalui tombol ekspor.",
-            "Penghapusan data melalui tombol 'Hapus Semua Data Saya'.",
-            "Menghubungi admin melalui WhatsApp untuk pertanyaan atau keluhan.",
+            "Akses dan ekspor data Anda melalui tombol ekspor (.xlsx, .docx, .bib, .ris).",
+            "Penghapusan data sesi melalui tombol 'Hapus Data' (DELETE /api/session/data) atau hapus akun (DELETE /api/auth/account).",
         ],
         "contact": {
             "whatsapp": settings.wa_number,
-            "note": "Nomor WhatsApp admin dapat berubah; lihat halaman pembayaran.",
+            "note": "Kontak admin tersedia untuk pertanyaan privasi dan akademik.",
         },
         "delete_endpoint": "DELETE /api/session/data",
     }

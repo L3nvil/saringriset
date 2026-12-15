@@ -80,6 +80,15 @@ class Settings:
     admin_token_ttl_seconds: int = field(
         default_factory=lambda: _env_int("ADMIN_TOKEN_TTL_SECONDS", 8 * 60 * 60, 60)
     )
+    user_token_secret: str = field(
+        default_factory=lambda: _env_str(
+            "USER_TOKEN_SECRET",
+            _env_str("ADMIN_TOKEN_SECRET", _env_str("SECRET_KEY", "dev-only-insecure-secret")),
+        )
+    )
+    user_token_ttl_seconds: int = field(
+        default_factory=lambda: _env_int("USER_TOKEN_TTL_SECONDS", 7 * 24 * 60 * 60, 300)
+    )
     session_hash_salt: str = field(
         default_factory=lambda: _env_str("SESSION_HASH_SALT", "dev-only-session-salt")
     )
@@ -90,7 +99,10 @@ class Settings:
         )
     )
 
-    # Commercial flow ------------------------------------------------------
+    # Commercial flow (feature-flagged; default false for BINUS grading build)
+    paywall_enabled: bool = field(
+        default_factory=lambda: _env_bool("PAYWALL_ENABLED", False)
+    )
     wa_number: str = field(default_factory=lambda: _env_str("WA_NUMBER", "6281234567890"))
     qris_image_url: str = field(
         default_factory=lambda: _env_str("QRIS_IMAGE_URL", "/qris-placeholder.svg")
@@ -136,6 +148,22 @@ class Settings:
         if os.getenv("TFIDF_SVM_ID_PATH") or (DEFAULT_ARTIFACTS_DIR / "tfidf_svm_id.joblib").exists()
         else None
     )
+    tfidf_svm_csabstruct_path: Path | None = field(
+        default_factory=lambda: _env_path(
+            "TFIDF_SVM_CSABSTRUCT_PATH", DEFAULT_ARTIFACTS_DIR / "tfidf_svm_csabstruct.joblib"
+        )
+        if os.getenv("TFIDF_SVM_CSABSTRUCT_PATH")
+        or (DEFAULT_ARTIFACTS_DIR / "tfidf_svm_csabstruct.joblib").exists()
+        else None
+    )
+    tfidf_rf_path: Path | None = field(
+        default_factory=lambda: _env_path("TFIDF_RF_PATH", DEFAULT_ARTIFACTS_DIR / "tfidf_rf.joblib")
+        if os.getenv("TFIDF_RF_PATH") or (DEFAULT_ARTIFACTS_DIR / "tfidf_rf.joblib").exists()
+        else None
+    )
+    metrics_json_path: Path = field(
+        default_factory=lambda: _env_path("METRICS_JSON_PATH", DEFAULT_ARTIFACTS_DIR / "metrics.json")
+    )
 
     # HTTP & Security -------------------------------------------------------
     cors_origins: tuple[str, ...] = field(default_factory=lambda: tuple(
@@ -176,6 +204,7 @@ class Settings:
         return {
             "app_name": self.app_name,
             "version": self.version,
+            "paywall_enabled": self.paywall_enabled,
             "wa_number": self.wa_number,
             "qris_image_url": self.qris_image_url,
             "pack_price_idr": self.pack_price_idr,

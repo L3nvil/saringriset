@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from . import database
 from .config import settings
 from .inference import get_engine
-from .routers import admin, analyze, credits
+from .routers import admin, analyze, auth, credits
 
 logging.basicConfig(
     level=logging.INFO,
@@ -122,6 +122,7 @@ async def security_headers(request: Request, call_next):
 
 
 app.include_router(analyze.router)
+app.include_router(auth.router)
 app.include_router(credits.router)
 app.include_router(admin.router)
 

@@ -23,6 +23,7 @@ os.environ.update(
         "ADMIN_TOKEN_SECRET": "test-token-secret-with-enough-entropy",
         "SESSION_HASH_SALT": "test-session-salt",
         "INFERENCE_TIER": "heuristic",
+        "PAYWALL_ENABLED": "true",
         "FREE_PDF_LIMIT": "2",
         "PACK_CREDITS": "10",
         "PACK_PRICE_IDR": "15000",

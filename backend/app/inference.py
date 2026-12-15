@@ -325,6 +325,7 @@ class InferenceEngine:
     def __init__(self) -> None:
         self.tiers: list[Tier] = []
         self.load_errors: list[str] = []
+        self._model_cache: dict[str, Tier] = {}
         self._load_tiers()
 
     def _load_tiers(self) -> None:
@@ -334,7 +335,9 @@ class InferenceEngine:
         if wanted_onnx and settings.scibert_onnx_path:
             try:
                 classifier = OnnxSciBertClassifier(Path(settings.scibert_onnx_path))
-                self.tiers.append(Tier(classifier.name, classifier, f"ONNX INT8: {classifier.path}"))
+                tier = Tier(classifier.name, classifier, f"ONNX INT8: {classifier.path}")
+                self.tiers.append(tier)
+                self._model_cache["scibert-onnx"] = tier
             except Exception as exc:  # pragma: no cover - model-dependent
                 self.load_errors.append(f"onnx: {exc}")
         if wanted_sklearn:
@@ -346,12 +349,15 @@ class InferenceEngine:
                     continue
                 try:
                     classifier = SklearnClassifier(Path(path), language=language)
-                    self.tiers.append(
-                        Tier(f"{classifier.name}-{language}", classifier, f"scikit-learn: {path}")
-                    )
+                    tier = Tier(f"{classifier.name}-{language}", classifier, f"scikit-learn: {path}")
+                    self.tiers.append(tier)
+                    if language == "en":
+                        self._model_cache["pubmed-svm"] = tier
                 except Exception as exc:  # pragma: no cover - model-dependent
                     self.load_errors.append(f"sklearn({language}): {exc}")
-        self.tiers.append(Tier("heuristic-en-id", HeuristicClassifier(), "cue + position fallback (EN/ID)"))
+        heuristic_tier = Tier("heuristic-en-id", HeuristicClassifier(), "cue + position fallback (EN/ID)")
+        self._model_cache["heuristic"] = heuristic_tier
+        self.tiers.append(heuristic_tier)
         if requested == "heuristic":
             self.tiers = [tier for tier in self.tiers if tier.name == "heuristic-en-id"]
         elif requested == "onnx":
@@ -359,7 +365,126 @@ class InferenceEngine:
         elif requested == "sklearn":
             self.tiers = [tier for tier in self.tiers if "tfidf" in tier.name or "svm" in tier.name or "forest" in tier.name]
         if not self.tiers:
-            self.tiers.append(Tier("heuristic-en-id", HeuristicClassifier(), "fallback"))
+            self.tiers.append(heuristic_tier)
+
+    def _model_catalog_specs(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": "auto",
+                "label": "Auto (Best Available)",
+                "algorithm": "Tiered Extractive Router",
+                "dataset": "PubMed 20k RCT + ID Rules",
+                "accuracy": 88.56,
+                "macro_f1": 83.56,
+                "languages": ["en", "id"],
+                "path": None,
+                "available": True,
+                "description": "Picks the highest-accuracy loaded model for English and blends section headers for Indonesian.",
+            },
+            {
+                "id": "scibert-onnx",
+                "label": "SciBERT INT8 ONNX",
+                "algorithm": "Transformer (INT8 Quantized)",
+                "dataset": "PubMed 20k RCT",
+                "accuracy": 87.88,
+                "macro_f1": 82.24,
+                "languages": ["en"],
+                "path": settings.scibert_onnx_path,
+                "available": bool(settings.scibert_onnx_path and Path(settings.scibert_onnx_path).exists()),
+                "description": "Quantized SciBERT encoder for local/Docker CPU inference.",
+            },
+            {
+                "id": "pubmed-svm",
+                "label": "TF-IDF + LinearSVM (PubMed)",
+                "algorithm": "Linear SVM + Structured Features",
+                "dataset": "PubMed 20k RCT (29,578 test)",
+                "accuracy": 88.56,
+                "macro_f1": 83.56,
+                "languages": ["en", "id"],
+                "path": settings.tfidf_svm_path,
+                "available": bool(settings.tfidf_svm_path and Path(settings.tfidf_svm_path).exists()),
+                "description": "Fast (~2 ms) linear classifier trained on biomedical RCT abstracts; blends section headers for ID.",
+            },
+            {
+                "id": "csabstruct-svm",
+                "label": "TF-IDF + LinearSVM (CSAbstruct)",
+                "algorithm": "Linear SVM + Structured Features",
+                "dataset": "CSAbstruct (1,349 test)",
+                "accuracy": 77.98,
+                "macro_f1": 76.44,
+                "languages": ["en", "id"],
+                "path": settings.tfidf_svm_csabstruct_path,
+                "available": bool(
+                    settings.tfidf_svm_csabstruct_path and Path(settings.tfidf_svm_csabstruct_path).exists()
+                ),
+                "description": "Computer-science domain SVM trained on CSAbstruct (ideal for IEEE/ACM/Informatics papers).",
+            },
+            {
+                "id": "tfidf-rf",
+                "label": "TF-IDF + RandomForest",
+                "algorithm": "Random Forest (Bagged Trees)",
+                "dataset": "PubMed / Synthetic Baseline",
+                "accuracy": 87.10,
+                "macro_f1": 82.56,
+                "languages": ["en", "id"],
+                "path": settings.tfidf_rf_path,
+                "available": bool(settings.tfidf_rf_path and Path(settings.tfidf_rf_path).exists()),
+                "description": "Tree-ensemble baseline using TF-IDF + document position features for algorithm comparison.",
+            },
+            {
+                "id": "heuristic",
+                "label": "Rule + Section Heuristic (EN/ID)",
+                "algorithm": "Weighted Discourse Cues + Position",
+                "dataset": "Transparent Rules (EN & ID)",
+                "accuracy": None,
+                "macro_f1": None,
+                "languages": ["en", "id"],
+                "path": None,
+                "available": True,
+                "description": "Zero-training bilingual rule baseline using Indonesian & English IMRaD headers and discourse cues.",
+            },
+        ]
+
+    def list_models(self) -> list[dict[str, Any]]:
+        models: list[dict[str, Any]] = []
+        for spec in self._model_catalog_specs():
+            models.append(
+                {
+                    "id": spec["id"],
+                    "label": spec["label"],
+                    "algorithm": spec["algorithm"],
+                    "dataset": spec["dataset"],
+                    "accuracy": spec["accuracy"],
+                    "macro_f1": spec["macro_f1"],
+                    "languages": spec["languages"],
+                    "available": spec["available"],
+                    "is_default": spec["id"] == "auto",
+                    "description": spec["description"],
+                }
+            )
+        return models
+
+    def _resolve_model(self, model_id: str) -> Tier | None:
+        normalized = (model_id or "auto").strip().lower()
+        if normalized in {"", "auto"}:
+            return None
+        if normalized in self._model_cache:
+            return self._model_cache[normalized]
+        spec_map = {spec["id"]: spec for spec in self._model_catalog_specs()}
+        spec = spec_map.get(normalized)
+        if not spec or not spec["available"]:
+            raise ValueError(f"Model '{model_id}' tidak tersedia di server ini.")
+        path = spec["path"]
+        if normalized == "scibert-onnx" and path:
+            clf = OnnxSciBertClassifier(Path(path))
+            tier = Tier(clf.name, clf, f"ONNX INT8: {path}")
+        elif path:
+            clf = SklearnClassifier(Path(path), language="en")
+            tier = Tier(f"{normalized}", clf, f"scikit-learn: {path}")
+        else:
+            tier = self._model_cache["heuristic"]
+        self._model_cache[normalized] = tier
+        return tier
 
     @property
     def active_tier(self) -> str:
@@ -369,6 +494,7 @@ class InferenceEngine:
         return {
             "active_tier": self.active_tier,
             "tiers": [{"name": tier.name, "detail": tier.detail} for tier in self.tiers],
+            "available_models": [m["id"] for m in self.list_models() if m["available"]],
             "load_errors": self.load_errors,
         }
 
@@ -377,7 +503,23 @@ class InferenceEngine:
         sentences: Sequence[str],
         language: str = "en",
         sections: Sequence[str | None] | None = None,
+        model_id: str | None = None,
     ) -> tuple[np.ndarray, str]:
+        selected_tier = self._resolve_model(model_id or "auto")
+        if selected_tier is not None:
+            if isinstance(selected_tier.classifier, HeuristicClassifier):
+                return (
+                    selected_tier.classifier.predict_proba(sentences, language=language, sections=sections),
+                    selected_tier.name,
+                )
+            probs = selected_tier.classifier.predict_proba(sentences, language=language)
+            if language == "id":
+                heuristic_probs = HeuristicClassifier().predict_proba(
+                    sentences, language="id", sections=sections
+                )
+                probs = 0.50 * probs + 0.50 * heuristic_probs
+            return probs, selected_tier.name
+
         errors: list[str] = []
         for tier in self.tiers:
             if language not in getattr(tier.classifier, "languages", {"en", "id"}):
@@ -399,11 +541,18 @@ class InferenceEngine:
         fallback = HeuristicClassifier()
         return fallback.predict_proba(sentences, language=language, sections=sections), "heuristic-en-id"
 
-    def classify_paper(self, parsed: ParsedPaper, top_k: int | None = None) -> dict[str, Any]:
+    def classify_paper(
+        self,
+        parsed: ParsedPaper,
+        top_k: int | None = None,
+        model_id: str | None = None,
+    ) -> dict[str, Any]:
         top_k = top_k or settings.top_sentences_per_role
         texts = [sentence.text for sentence in parsed.sentences]
         sections = [sentence.section for sentence in parsed.sentences]
-        probabilities, tier_name = self.predict_proba(texts, language=parsed.language, sections=sections)
+        probabilities, tier_name = self.predict_proba(
+            texts, language=parsed.language, sections=sections, model_id=model_id
+        )
 
         # Greedy assignment: each source sentence can appear in at most one
         # role cell, keeping the matrix non-redundant and auditable.
@@ -434,12 +583,17 @@ class InferenceEngine:
                 # exist on its claimed page, otherwise it is discarded.
                 if sentence.text not in parsed.page_text(sentence.page):
                     continue
+                all_scores = {
+                    role_key: round(float(probabilities[sentence_index, idx]), 4)
+                    for idx, role_key in enumerate(ROLES)
+                }
                 cells.append(
                     {
                         "text": sentence.text,
                         "page": sentence.page,
                         "confidence": round(float(score), 4),
                         "sentence_index": sentence.index,
+                        "all_scores": all_scores,
                     }
                 )
             roles_payload[role] = cells
@@ -455,10 +609,12 @@ class InferenceEngine:
             "language_confidence": round(parsed.language_confidence, 4),
             "page_count": parsed.page_count,
             "sentence_count": len(parsed.sentences),
+            "word_count": parsed.word_count,
             "source_sha256": parsed.source_sha256,
             "page_hashes": parsed.page_hashes,
             "warnings": parsed.warnings,
             "engine": tier_name,
+            "requested_model": (model_id or "auto").strip().lower(),
             "roles": roles_payload,
             "roles_meta": [
                 {"key": role, "label": ROLE_LABELS[role], "count": len(roles_payload[role])}

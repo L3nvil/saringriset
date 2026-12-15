@@ -15,6 +15,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
       ADMIN_TOKEN_SECRET: ${ADMIN_TOKEN_SECRET:-change-me-production-token-secret}
       SESSION_HASH_SALT: ${SESSION_HASH_SALT:-change-me-production-session-salt}
+      PAYWALL_ENABLED: ${PAYWALL_ENABLED:-false}
       WA_NUMBER: ${WA_NUMBER:-6281234567890}
       QRIS_IMAGE_URL: ${QRIS_IMAGE_URL:-/qris-placeholder.svg}
       PACK_PRICE_IDR: ${PACK_PRICE_IDR:-15000}

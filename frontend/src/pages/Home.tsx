@@ -805,7 +805,7 @@ export default function Home() {
                     value={selectedModel}
                     onChange={(event) => setSelectedModel(event.target.value)}
                     disabled={busy}
-                    className="input-field min-h-[38px] cursor-pointer border-action-border bg-white py-1.5 text-xs text-ink shadow-btn sm:w-[340px]"
+                    className="input-field h-10 min-h-0 w-full cursor-pointer border-action-border bg-white px-3 py-0 text-xs leading-10 text-ink shadow-btn sm:w-[340px]"
                   >
                     {availableModels.map((model) => (
                       <option key={model.id} value={model.id}>

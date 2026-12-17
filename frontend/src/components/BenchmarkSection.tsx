@@ -246,8 +246,8 @@ const BenchmarkSection = memo(function BenchmarkSection() {
               <span className="font-mono text-[11px] text-muted">{models.length} models</span>
             </div>
 
-            <div className="divide-y divide-hairline">
-              {models.map((row) => {
+            <div>
+              {models.map((row, idx) => {
                 const isSelected = row.id === selectedModel?.id;
                 return (
                   <button
@@ -256,6 +256,8 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                     onClick={() => setSelectedModelId(row.id)}
                     aria-pressed={isSelected}
                     className={`block w-full cursor-pointer border-l-[3px] px-4 py-3 text-left transition-colors duration-150 ease-archival ${
+                      idx > 0 ? "border-t border-t-hairline" : ""
+                    } ${
                       isSelected
                         ? "border-l-pine bg-pine-soft/80"
                         : row.highlight

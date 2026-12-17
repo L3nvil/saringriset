@@ -147,7 +147,7 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
       </div>
 
       {/* Paper selector */}
-      <div className="grid border-b border-hairline bg-surface sm:grid-cols-2 sm:divide-x sm:divide-hairline">
+      <div className="grid border-b border-hairline bg-surface sm:grid-cols-2">
         {SAMPLE_PAPERS.map((item, idx) => {
           const selected = idx === paperIndex;
           return (
@@ -157,6 +157,8 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
               onClick={() => setPaperIndex(idx)}
               aria-pressed={selected}
               className={`flex w-full min-w-0 cursor-pointer items-start justify-between gap-2.5 border-b-2 px-3.5 py-2.5 text-left transition-colors duration-150 ease-archival ${
+                idx > 0 ? "border-t border-t-hairline sm:border-l sm:border-l-hairline sm:border-t-0" : ""
+              } ${
                 selected
                   ? "border-b-pine bg-pine-soft/75"
                   : "border-b-transparent hover:bg-pine-soft/35"

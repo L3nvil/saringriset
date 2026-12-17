@@ -399,7 +399,7 @@ const MatrixTable = memo(function MatrixTable({
                 <button
                   type="button"
                   onClick={onDeleteData}
-                  className="btn-secondary btn-sm border-danger/30 text-danger hover:bg-danger-soft"
+                  className="btn-danger-outline btn-sm"
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
                   Hapus Data

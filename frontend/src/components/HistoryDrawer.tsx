@@ -241,7 +241,7 @@ export default function HistoryDrawer({
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteAccount(true)}
-                  className="btn-secondary btn-sm border-danger/30 text-danger hover:bg-danger-soft"
+                  className="btn-danger-outline btn-sm"
                 >
                   <UserX size={14} strokeWidth={1.6} aria-hidden="true" />
                   Delete account

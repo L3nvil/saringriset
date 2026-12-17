@@ -704,12 +704,13 @@ export default function Home() {
                     type="button"
                     onClick={() => void handleSample("both")}
                     disabled={busy}
-                    className="btn-hero btn-secondary"
+                    aria-busy={sampleLoading === "both"}
+                    className="btn-secondary btn-hero"
                   >
                     {sampleLoading === "both" ? (
                       <>
                         <span
-                          className="h-4 w-4 animate-spin rounded-full border-2 border-ink/25 border-t-ink"
+                          className="h-4 w-4 animate-spin rounded-full border-2 border-pine/30 border-t-pine"
                           aria-hidden="true"
                         />
                         Extracting sample…
@@ -996,13 +997,14 @@ export default function Home() {
                 <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
                   <button
                     type="submit"
-                    className="btn-hero btn-primary min-w-[184px] shrink-0"
+                    className="btn-primary btn-hero min-w-[184px] shrink-0"
                     disabled={busy || !files.length || !consent}
+                    aria-busy={loading}
                   >
                     {loading ? (
                       <>
                         <span
-                          className="h-4 w-4 animate-spin rounded-full border-2 border-surface/30 border-t-surface"
+                          className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white"
                           aria-hidden="true"
                         />
                         Analyzing {files.length} PDF…

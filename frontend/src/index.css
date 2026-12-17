@@ -67,11 +67,12 @@
   .btn {
     @apply inline-flex min-h-[40px] cursor-pointer touch-manipulation select-none items-center justify-center gap-2
       rounded-lg px-4 text-sm font-medium
-      active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+      active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100;
     transition:
       background-color 150ms var(--sr-ease-out),
       border-color 150ms var(--sr-ease-out),
       color 150ms var(--sr-ease-out),
+      box-shadow 150ms var(--sr-ease-out),
       transform 140ms var(--sr-ease-out);
   }
 
@@ -88,15 +89,30 @@
   }
 
   .btn-primary {
-    @apply btn bg-pine text-surface;
+    @apply btn border border-pine-hover bg-pine text-white shadow-btn-primary
+      disabled:border-hairline disabled:bg-disabled-bg disabled:text-disabled-text disabled:opacity-100 disabled:shadow-none;
   }
 
   .btn-secondary {
-    @apply btn border border-hairline-strong bg-surface text-ink;
+    @apply btn border border-action-border bg-white text-pine-ink shadow-btn
+      disabled:border-hairline disabled:bg-disabled-bg disabled:text-disabled-text disabled:opacity-100 disabled:shadow-none;
   }
 
   .btn-danger {
-    @apply btn bg-danger text-surface;
+    @apply btn border border-danger bg-danger text-white shadow-btn
+      disabled:border-hairline disabled:bg-disabled-bg disabled:text-disabled-text disabled:opacity-100 disabled:shadow-none;
+  }
+
+  .btn-micro {
+    @apply inline-flex cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5
+      rounded-md border border-action-border bg-white font-mono text-xs font-medium text-pine-ink shadow-btn
+      active:scale-[0.97] disabled:cursor-not-allowed disabled:border-hairline disabled:bg-disabled-bg disabled:text-disabled-text disabled:shadow-none disabled:active:scale-100;
+    transition:
+      background-color 150ms var(--sr-ease-out),
+      border-color 150ms var(--sr-ease-out),
+      color 150ms var(--sr-ease-out),
+      box-shadow 150ms var(--sr-ease-out),
+      transform 140ms var(--sr-ease-out);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -104,10 +120,13 @@
       @apply bg-pine-hover;
     }
     .btn-secondary:hover:not(:disabled) {
-      @apply bg-raised;
+      @apply border-action-border-hover bg-pine-soft text-pine-hover;
     }
     .btn-danger:hover:not(:disabled) {
       @apply bg-danger/90;
+    }
+    .btn-micro:hover:not(:disabled) {
+      @apply border-action-border-hover bg-pine-soft text-pine-hover;
     }
   }
 

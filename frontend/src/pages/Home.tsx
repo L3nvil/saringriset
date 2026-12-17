@@ -8,8 +8,7 @@ import {
   FileText,
   FolderClock,
   Menu,
-  Plus,
-  Sparkles,
+  Play,
   Upload,
   User,
   X,
@@ -687,11 +686,7 @@ export default function Home() {
                   Digital Psychology · Information Overload
                 </p>
                 <h1 className="mt-3 font-display text-4xl font-normal leading-[1.06] tracking-[-0.025em] text-ink sm:text-5xl">
-                  Ten journal PDFs, one{" "}
-                  <span className="underline decoration-pine/35 decoration-2 underline-offset-4">
-                    verbatim
-                  </span>{" "}
-                  Literature Matrix.
+                  Ten journal PDFs, one verbatim Literature Matrix
                 </h1>
                 <p className="mt-4 max-w-xl text-sm leading-relaxed text-secondary sm:text-[15px]">
                   Reviewing dozens of papers for skripsi, PKM, or thesis Bab II triggers information
@@ -721,7 +716,7 @@ export default function Home() {
                       </>
                     ) : (
                       <>
-                        <Sparkles size={15} strokeWidth={1.6} className="text-pine" aria-hidden="true" />
+                        <Play size={14} strokeWidth={1.75} className="text-pine" aria-hidden="true" />
                         Try Sample PDF (EN + ID)
                       </>
                     )}
@@ -809,7 +804,7 @@ export default function Home() {
                     value={selectedModel}
                     onChange={(event) => setSelectedModel(event.target.value)}
                     disabled={busy}
-                    className="input-field min-h-[38px] bg-surface py-1.5 text-xs sm:w-[340px]"
+                    className="input-field min-h-[38px] cursor-pointer border-action-border bg-white py-1.5 text-xs text-ink shadow-btn sm:w-[340px]"
                   >
                     {availableModels.map((model) => (
                       <option key={model.id} value={model.id}>
@@ -835,27 +830,12 @@ export default function Home() {
                 }}
                 onDragLeave={() => setDragActive(false)}
                 onDrop={onDrop}
-                className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center transition-[border-color,background-color,transform] duration-150 ease-archival ${
+                className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-10 text-center transition-[border-color,background-color,transform] duration-150 ease-archival ${
                   dragActive
                     ? "scale-[1.01] border-pine bg-pine-soft/70"
-                    : "border-hairline-strong bg-canvas/70 hover:border-pine/45 hover:bg-pine-soft/30"
+                    : "border-hairline-strong bg-canvas/70 hover:border-pine/45 hover:bg-pine-soft/25"
                 }`}
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-pine text-surface">
-                  <Upload size={20} strokeWidth={1.6} aria-hidden="true" />
-                </div>
-                <p className="mt-3 text-sm font-medium text-ink">Drop academic PDFs here</p>
-                <div className="mt-2 flex flex-wrap justify-center gap-1.5 font-mono text-[11px] text-secondary">
-                  <span className="rounded-md border border-hairline bg-surface px-2 py-0.5">
-                    Max {config.max_batch_files} PDF
-                  </span>
-                  <span className="rounded-md border border-hairline bg-surface px-2 py-0.5">
-                    ≤{config.max_pdf_mb} MB
-                  </span>
-                  <span className="rounded-md border border-hairline bg-surface px-2 py-0.5">
-                    Text PDF · Auto-delete
-                  </span>
-                </div>
                 <input
                   ref={inputRef}
                   type="file"
@@ -865,29 +845,42 @@ export default function Home() {
                   className="sr-only"
                   aria-label="Select PDF files"
                 />
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => inputRef.current?.click()}
-                    className="btn-secondary btn-sm"
-                    disabled={busy}
-                  >
-                    <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
-                    Pilih PDF
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => inputRef.current?.click()}
+                  disabled={busy}
+                  className="btn-hero btn-primary px-6"
+                >
+                  <Upload size={17} strokeWidth={1.75} aria-hidden="true" />
+                  {files.length ? "Add More PDFs" : "Upload PDF"}
+                </button>
+                <p className="mt-3 text-sm text-secondary">
+                  or drag and drop academic PDFs into this area
+                </p>
+                <p className="mt-1.5 font-mono text-xs text-muted">
+                  Max {config.max_batch_files} PDF · ≤{config.max_pdf_mb} MB · Text PDF · Auto-deleted
+                </p>
+              </div>
+
+              {/* Bundled quick-sample runner */}
+              <div className="mt-3 flex flex-col justify-between gap-2.5 rounded-xl border border-hairline bg-canvas px-4 py-3 sm:flex-row sm:items-center">
+                <span className="text-xs text-secondary">
+                  No PDF ready? Try bundled samples:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleSample("both")}
-                    className="btn-secondary btn-sm border-pine/30 text-pine hover:bg-pine-soft"
+                    className="btn-secondary btn-sm"
                     disabled={busy}
                   >
-                    <Sparkles size={13} strokeWidth={1.6} aria-hidden="true" />
+                    <Play size={13} strokeWidth={1.75} aria-hidden="true" />
                     {sampleLoading === "both" ? "Loading…" : "Run EN + ID Sample"}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSample("id")}
-                    className="btn-secondary btn-sm font-mono text-[11px]"
+                    className="btn-secondary btn-sm font-mono"
                     disabled={busy}
                   >
                     {sampleLoading === "id" ? "…" : "Sample ID"}
@@ -895,7 +888,7 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => void handleSample("en")}
-                    className="btn-secondary btn-sm font-mono text-[11px]"
+                    className="btn-secondary btn-sm font-mono"
                     disabled={busy}
                   >
                     {sampleLoading === "en" ? "…" : "Sample EN"}
@@ -1000,26 +993,33 @@ export default function Home() {
                   </span>
                 </label>
 
-                <button
-                  type="submit"
-                  className="btn-hero btn-primary min-w-[176px] shrink-0"
-                  disabled={busy || !files.length || !consent}
-                >
-                  {loading ? (
-                    <>
-                      <span
-                        className="h-4 w-4 animate-spin rounded-full border-2 border-surface/30 border-t-surface"
-                        aria-hidden="true"
-                      />
-                      Analyzing {files.length} PDF…
-                    </>
-                  ) : (
-                    <>
-                      Generate Matrix
-                      <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
-                    </>
+                <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
+                  <button
+                    type="submit"
+                    className="btn-hero btn-primary min-w-[184px] shrink-0"
+                    disabled={busy || !files.length || !consent}
+                  >
+                    {loading ? (
+                      <>
+                        <span
+                          className="h-4 w-4 animate-spin rounded-full border-2 border-surface/30 border-t-surface"
+                          aria-hidden="true"
+                        />
+                        Analyzing {files.length} PDF…
+                      </>
+                    ) : (
+                      <>
+                        Generate Matrix
+                        <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                  {!busy && (!files.length || !consent) && (
+                    <span className="text-right text-xs text-muted">
+                      {!files.length ? "Upload at least 1 PDF" : "Check UU PDP consent"}
+                    </span>
                   )}
-                </button>
+                </div>
               </div>
 
               {error && (

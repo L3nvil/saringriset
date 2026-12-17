@@ -141,14 +141,9 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
         <span className="font-mono text-xs text-secondary tabular">
           Output Preview · 2 PDF · 5 Roles
         </span>
-        <div className="flex items-center gap-1.5 font-mono text-xs text-muted">
-          <span className="rounded-md border border-hairline bg-surface px-2 py-0.5 text-ink">
-            .xlsx
-          </span>
-          <span className="rounded-md border border-hairline bg-surface px-2 py-0.5 text-ink">
-            .docx
-          </span>
-        </div>
+        <span className="font-mono text-xs text-muted">
+          Exports: .xlsx · .docx · .bib · .ris
+        </span>
       </div>
 
       {/* Paper selector */}
@@ -161,8 +156,10 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
               type="button"
               onClick={() => setPaperIndex(idx)}
               aria-pressed={selected}
-              className={`flex w-full min-w-0 cursor-pointer items-start justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors duration-150 ease-archival ${
-                selected ? "bg-pine-soft/70" : "hover:bg-raised/60"
+              className={`flex w-full min-w-0 cursor-pointer items-start justify-between gap-2.5 border-b-2 px-3.5 py-2.5 text-left transition-colors duration-150 ease-archival ${
+                selected
+                  ? "border-b-pine bg-pine-soft/75"
+                  : "border-b-transparent hover:bg-pine-soft/35"
               }`}
             >
               <div className="min-w-0 flex-1">
@@ -171,7 +168,7 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
                   {item.meta} · {item.pages}p
                 </p>
               </div>
-              <span className="shrink-0 rounded-md border border-hairline bg-surface px-1.5 py-0.5 font-mono text-[11px] text-secondary">
+              <span className="shrink-0 rounded-md bg-raised px-1.5 py-0.5 font-mono text-[11px] text-secondary">
                 {item.lang}
               </span>
             </button>
@@ -193,14 +190,14 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
                 onClick={() => setActiveRoleIndex(idx)}
                 className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors duration-150 ease-archival ${
                   active
-                    ? "border-pine bg-pine text-surface"
-                    : "border-hairline bg-canvas text-secondary hover:border-hairline-strong hover:text-ink"
+                    ? "border-pine-hover bg-pine text-white shadow-btn-primary"
+                    : "border-action-border bg-white text-pine-ink shadow-btn hover:border-action-border-hover hover:bg-pine-soft"
                 }`}
               >
                 <span>{cell.role}</span>
                 <span
                   className={`font-mono text-[11px] tabular ${
-                    active ? "text-surface/80" : "text-muted"
+                    active ? "text-white/80" : "text-muted"
                   }`}
                 >
                   {cell.confidence}%
@@ -212,7 +209,7 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
 
         <div className="mt-3 min-h-[126px] rounded-lg border border-hairline bg-canvas p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-xs font-medium uppercase tracking-wider text-secondary">
+            <span className="text-xs font-medium text-secondary">
               {activeCell.role}
             </span>
             <div className="flex items-center gap-2.5">

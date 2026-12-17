@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { getBenchmarks, ROLES, type BenchmarkDataset, type BenchmarkModel } from "../lib/api";
 
 const FALLBACK_DATASETS: Record<string, BenchmarkDataset> = {
@@ -212,7 +213,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
           </div>
 
           <div
-            className="inline-flex self-start rounded-lg border border-hairline bg-canvas p-0.5"
+            className="inline-flex self-start rounded-lg border border-action-border bg-white p-0.5 shadow-btn"
             role="group"
             aria-label="Benchmark dataset"
           >
@@ -228,7 +229,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                 onClick={() => switchDataset(key)}
                 aria-pressed={datasetKey === key}
                 className={`min-h-[34px] cursor-pointer rounded-md px-3 text-xs font-medium transition-colors duration-150 ease-archival ${
-                  datasetKey === key ? "bg-pine text-surface" : "text-secondary hover:text-ink"
+                  datasetKey === key ? "bg-pine text-white" : "text-pine-ink hover:bg-pine-soft/60"
                 }`}
               >
                 {label}
@@ -254,12 +255,12 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                     type="button"
                     onClick={() => setSelectedModelId(row.id)}
                     aria-pressed={isSelected}
-                    className={`block w-full cursor-pointer px-4 py-3 text-left transition-colors duration-150 ease-archival ${
+                    className={`block w-full cursor-pointer border-l-[3px] px-4 py-3 text-left transition-colors duration-150 ease-archival ${
                       isSelected
-                        ? "bg-pine-soft/75"
+                        ? "border-l-pine bg-pine-soft/80"
                         : row.highlight
-                          ? "bg-pine-soft/30 hover:bg-pine-soft/50"
-                          : "bg-surface hover:bg-canvas"
+                          ? "border-l-transparent bg-pine-soft/30 hover:bg-pine-soft/55"
+                          : "border-l-transparent bg-surface hover:bg-pine-soft/35"
                     }`}
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -268,6 +269,12 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                         <span>Acc {row.accuracy.toFixed(2)}%</span>
                         <span className="text-muted">·</span>
                         <span className="text-pine">mF1 {row.macro_f1.toFixed(2)}%</span>
+                        <ChevronRight
+                          size={14}
+                          strokeWidth={1.75}
+                          className={isSelected ? "text-pine" : "text-pine-ink/60"}
+                          aria-hidden="true"
+                        />
                       </div>
                     </div>
                     <div className="mt-2 flex items-center gap-3">
@@ -279,7 +286,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                           style={{ transform: `scaleX(${row.accuracy / 100})` }}
                         />
                       </div>
-                      <span className="shrink-0 rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] text-secondary">
+                      <span className="shrink-0 cursor-default select-none rounded-md bg-raised px-2 py-0.5 font-mono text-[11px] text-secondary">
                         {row.tag}
                       </span>
                     </div>
@@ -304,13 +311,15 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                     Acc {selectedModel.accuracy.toFixed(2)}% · wF1 {selectedModel.weighted_f1.toFixed(2)}% · {selectedModel.gpu}
                   </p>
                 </div>
-                <div className="inline-flex rounded-lg border border-hairline bg-surface p-0.5">
+                <div className="inline-flex rounded-lg border border-action-border bg-white p-0.5 shadow-btn">
                   <button
                     type="button"
                     onClick={() => setDetailTab("per-class")}
                     aria-pressed={detailTab === "per-class"}
                     className={`min-h-[28px] cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors ${
-                      detailTab === "per-class" ? "bg-pine text-surface" : "text-secondary hover:text-ink"
+                      detailTab === "per-class"
+                        ? "bg-pine text-white"
+                        : "text-pine-ink hover:bg-pine-soft/60"
                     }`}
                   >
                     Per-class F1
@@ -320,7 +329,9 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                     onClick={() => setDetailTab("confusion")}
                     aria-pressed={detailTab === "confusion"}
                     className={`min-h-[28px] cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors ${
-                      detailTab === "confusion" ? "bg-pine text-surface" : "text-secondary hover:text-ink"
+                      detailTab === "confusion"
+                        ? "bg-pine text-white"
+                        : "text-pine-ink hover:bg-pine-soft/60"
                     }`}
                   >
                     Confusion matrix

@@ -97,11 +97,11 @@ export default function AuditDrawer({ target, onClose }: Props) {
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-secondary">
               <span className="folio-tag">[Hal. {cell.page}]</span>
-              <span className="rounded-md border border-hairline bg-surface px-2 py-0.5 text-ink">
+              <span className="rounded-md bg-raised px-2 py-0.5 text-ink">
                 {role}
               </span>
               {paper.engine ? (
-                <span className="rounded-md border border-hairline bg-surface px-2 py-0.5">
+                <span className="rounded-md bg-raised px-2 py-0.5 text-secondary">
                   {paper.engine}
                 </span>
               ) : null}

@@ -67,47 +67,77 @@
   .btn {
     @apply inline-flex min-h-[40px] cursor-pointer touch-manipulation select-none items-center justify-center gap-2
       rounded-lg px-4 text-sm font-medium
-      active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+      active:scale-[0.97] disabled:cursor-not-allowed disabled:active:scale-100;
     transition:
       background-color 150ms var(--sr-ease-out),
       border-color 150ms var(--sr-ease-out),
       color 150ms var(--sr-ease-out),
+      box-shadow 150ms var(--sr-ease-out),
       transform 140ms var(--sr-ease-out);
   }
 
-  .btn-hero {
-    @apply btn min-h-[44px] px-5;
-  }
-
-  .btn-nav {
-    @apply btn min-h-[36px] px-3.5 text-[13px];
-  }
-
-  .btn-sm {
-    @apply btn min-h-[36px] px-3 text-xs;
-  }
-
   .btn-primary {
-    @apply btn bg-pine text-surface;
+    @apply btn border border-pine-hover bg-pine text-white shadow-btn-primary;
   }
 
   .btn-secondary {
-    @apply btn border border-hairline-strong bg-surface text-ink;
+    @apply btn border border-action-border bg-white text-pine-ink shadow-btn;
   }
 
   .btn-danger {
-    @apply btn bg-danger text-surface;
+    @apply btn border border-danger bg-danger text-white shadow-btn;
+  }
+
+  .btn-danger-outline {
+    @apply btn border border-danger/35 bg-white text-danger shadow-btn;
+  }
+
+  .btn-primary:disabled:not([aria-busy="true"]),
+  .btn-secondary:disabled:not([aria-busy="true"]),
+  .btn-danger:disabled:not([aria-busy="true"]),
+  .btn-danger-outline:disabled:not([aria-busy="true"]) {
+    @apply border-hairline bg-disabled-bg text-disabled-text opacity-100 shadow-none;
+  }
+
+  .btn-hero {
+    @apply min-h-[44px] px-5;
+  }
+
+  .btn-nav {
+    @apply min-h-[36px] px-3.5 text-[13px];
+  }
+
+  .btn-sm {
+    @apply min-h-[36px] px-3 text-xs;
+  }
+
+  .btn-micro {
+    @apply inline-flex cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5
+      rounded-md border border-action-border bg-white font-mono text-xs font-medium text-pine-ink shadow-btn
+      active:scale-[0.97] disabled:cursor-not-allowed disabled:border-hairline disabled:bg-disabled-bg disabled:text-disabled-text disabled:shadow-none disabled:active:scale-100;
+    transition:
+      background-color 150ms var(--sr-ease-out),
+      border-color 150ms var(--sr-ease-out),
+      color 150ms var(--sr-ease-out),
+      box-shadow 150ms var(--sr-ease-out),
+      transform 140ms var(--sr-ease-out);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .btn-primary:hover:not(:disabled) {
+    :where(.btn-primary:hover:not(:disabled)) {
       @apply bg-pine-hover;
     }
-    .btn-secondary:hover:not(:disabled) {
-      @apply bg-raised;
+    :where(.btn-secondary:hover:not(:disabled)) {
+      @apply border-action-border-hover bg-pine-soft text-pine-hover;
     }
-    .btn-danger:hover:not(:disabled) {
+    :where(.btn-danger:hover:not(:disabled)) {
       @apply bg-danger/90;
+    }
+    :where(.btn-danger-outline:hover:not(:disabled)) {
+      @apply border-danger/55 bg-danger-soft text-danger;
+    }
+    :where(.btn-micro:hover:not(:disabled)) {
+      @apply border-action-border-hover bg-pine-soft text-pine-hover;
     }
   }
 
@@ -177,7 +207,8 @@
     scroll-behavior: auto;
   }
 
-  .btn:active {
+  .btn:active,
+  .btn-micro:active {
     transform: none;
   }
 

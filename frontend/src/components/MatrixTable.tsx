@@ -47,10 +47,8 @@ function LanguageBadge({ language }: { language: string }) {
   const isId = language === "id";
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-medium ${
-        isId
-          ? "border-caution/25 bg-caution-soft text-caution"
-          : "border-pine/20 bg-pine-soft text-pine"
+      className={`inline-flex cursor-default select-none items-center rounded-md px-2 py-0.5 font-mono text-xs font-medium ${
+        isId ? "bg-caution-soft text-caution" : "bg-raised text-secondary"
       }`}
       title={isId ? "Bahasa Indonesia" : "English"}
     >
@@ -121,7 +119,7 @@ const EvidenceCard = memo(function EvidenceCard({
         <button
           type="button"
           onClick={() => onInspect({ paper, role, cell })}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] text-secondary transition-colors duration-150 hover:bg-pine-soft hover:text-pine"
+          className="btn-micro min-h-[26px] px-2 py-0.5 text-[11px]"
           title="Inspect 5-role probabilities, SHA-256 page hash, and AI limitations"
         >
           <ShieldCheck size={12} strokeWidth={1.6} aria-hidden="true" />
@@ -195,7 +193,7 @@ function CopyApaButton({ paper }: { paper: MatrixPaper }) {
     <button
       type="button"
       onClick={copyApa}
-      className="mt-2 inline-flex min-h-[28px] min-w-[98px] cursor-pointer items-center justify-center gap-1.5 rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] text-secondary transition-colors duration-150 hover:border-hairline-strong hover:text-ink"
+      className="btn-micro mt-2 min-h-[28px] min-w-[104px] px-2.5 py-0.5 text-[11px]"
       title={formatApa7(paper)}
     >
       {copied ? (
@@ -339,7 +337,7 @@ const MatrixTable = memo(function MatrixTable({
               <h2 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink">
                 Literature Matrix
               </h2>
-              <span className="rounded-md bg-pine px-2 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider text-surface">
+              <span className="cursor-default select-none rounded-md bg-pine-soft px-2 py-0.5 font-mono text-xs font-medium text-pine-ink">
                 {isSample ? "Sample · Verbatim" : "Verbatim"}
               </span>
               <span className="font-mono text-xs text-secondary tabular">
@@ -348,7 +346,7 @@ const MatrixTable = memo(function MatrixTable({
                 {processingMs ? ` · ${processingMs} ms` : ""}
               </span>
               {jobId ? (
-                <span className="hidden rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-[11px] text-muted xl:inline-flex">
+                <span className="hidden font-mono text-xs text-muted xl:inline">
                   #{jobId.slice(0, 8)}
                 </span>
               ) : null}
@@ -401,7 +399,7 @@ const MatrixTable = memo(function MatrixTable({
                 <button
                   type="button"
                   onClick={onDeleteData}
-                  className="btn-secondary btn-sm border-danger/30 text-danger hover:bg-danger-soft"
+                  className="btn-danger-outline btn-sm"
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
                   Hapus Data
@@ -455,7 +453,7 @@ const MatrixTable = memo(function MatrixTable({
 
             <div className="flex flex-wrap items-center gap-2">
               <div
-                className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5"
+                className="inline-flex rounded-lg border border-action-border bg-white p-0.5 shadow-btn"
                 role="group"
                 aria-label="Confidence filter"
               >
@@ -473,8 +471,8 @@ const MatrixTable = memo(function MatrixTable({
                     aria-pressed={minConfidence === threshold}
                     className={`min-h-[32px] cursor-pointer rounded-md px-2.5 font-mono text-xs font-medium transition-colors duration-150 ease-archival ${
                       minConfidence === threshold
-                        ? "bg-pine text-surface"
-                        : "text-secondary hover:text-ink"
+                        ? "bg-pine text-white"
+                        : "text-pine-ink hover:bg-pine-soft/70"
                     }`}
                   >
                     {label}
@@ -499,10 +497,10 @@ const MatrixTable = memo(function MatrixTable({
                 type="button"
                 onClick={() => setPaperFilter("all")}
                 aria-pressed={paperFilter === "all"}
-                className={`min-h-[32px] cursor-pointer rounded-lg px-3 text-xs font-medium transition-colors duration-150 ease-archival ${
+                className={`min-h-[32px] cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors duration-150 ease-archival ${
                   paperFilter === "all"
-                    ? "bg-pine text-surface"
-                    : "border border-hairline bg-canvas text-secondary hover:border-hairline-strong hover:text-ink"
+                    ? "border-pine-hover bg-pine text-white shadow-btn-primary"
+                    : "border-action-border bg-white text-pine-ink shadow-btn hover:border-action-border-hover hover:bg-pine-soft"
                 }`}
               >
                 All ({papers.length})
@@ -513,10 +511,10 @@ const MatrixTable = memo(function MatrixTable({
                   type="button"
                   onClick={() => setPaperFilter(index)}
                   aria-pressed={paperFilter === index}
-                  className={`min-h-[32px] max-w-[240px] cursor-pointer truncate rounded-lg px-3 text-xs font-medium transition-colors duration-150 ease-archival ${
+                  className={`min-h-[32px] max-w-[240px] cursor-pointer truncate rounded-lg border px-3 text-xs font-medium transition-colors duration-150 ease-archival ${
                     paperFilter === index
-                      ? "bg-pine text-surface"
-                      : "border border-hairline bg-canvas text-secondary hover:border-hairline-strong hover:text-ink"
+                      ? "border-pine-hover bg-pine text-white shadow-btn-primary"
+                      : "border-action-border bg-white text-pine-ink shadow-btn hover:border-action-border-hover hover:bg-pine-soft"
                   }`}
                   title={paper.filename}
                 >
@@ -660,7 +658,7 @@ const MatrixTable = memo(function MatrixTable({
               className="content-auto rounded-xl border border-hairline bg-surface p-4 shadow-card"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="tabular rounded-md bg-pine px-2 py-0.5 font-mono text-xs font-medium text-surface">
+                <span className="tabular rounded-md bg-raised px-2 py-0.5 font-mono text-xs font-medium text-secondary">
                   #{originalIndex + 1}
                 </span>
                 <LanguageBadge language={paper.language} />

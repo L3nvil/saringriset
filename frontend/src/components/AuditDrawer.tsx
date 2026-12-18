@@ -44,7 +44,7 @@ export default function AuditDrawer({ target, onClose }: Props) {
 
   async function copyQuote() {
     try {
-      await navigator.clipboard.writeText(`“${cell.text}” [Hal. ${cell.page}]`);
+      await navigator.clipboard.writeText(`“${cell.text}” [p. ${cell.page}]`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -96,7 +96,7 @@ export default function AuditDrawer({ target, onClose }: Props) {
               {paper.authors || "Unknown author"} ({paper.year || "—"})
             </p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-secondary">
-              <span className="folio-tag">[Hal. {cell.page}]</span>
+              <span className="folio-tag">[p. {cell.page}]</span>
               <span className="rounded-md bg-raised px-2 py-0.5 text-ink">
                 {role}
               </span>

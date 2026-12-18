@@ -157,7 +157,7 @@ export default function Manual() {
                   Zero-hallucination verification
                 </div>
                 <ul className="mt-3 space-y-2 text-xs leading-relaxed text-secondary">
-                  <li>Every sentence passes a substring gate confirming it exists verbatim on its cited <span className="folio-tag">[Hal. X]</span>.</li>
+                  <li>Every sentence passes a substring gate confirming it exists verbatim on its cited <span className="folio-tag">[p. X]</span>.</li>
                   <li>Click <strong>Audit</strong> on any quote to inspect all 5 class probabilities and the 16-char SHA-256 page hash.</li>
                   <li>Low-confidence cells stay flagged rather than fabricated or paraphrased.</li>
                 </ul>
@@ -169,7 +169,7 @@ export default function Manual() {
                 </div>
                 <ul className="mt-3 space-y-2 text-xs leading-relaxed text-secondary">
                   <li>Raw uploaded PDF bytes are discarded immediately in RAM after text extraction.</li>
-                  <li>Anonymous sessions auto-purge after 24 hours; one-click purge is always available under <strong>Privasi &amp; Hapus</strong>.</li>
+                  <li>Anonymous sessions auto-purge after 24 hours; one-click purge is always available under <strong>Privacy &amp; Delete</strong>.</li>
                   <li>Optional accounts store only a normalized identifier + scrypt password hash and support 1-click full account erasure.</li>
                 </ul>
               </div>

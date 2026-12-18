@@ -51,7 +51,7 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
       onAuthenticated(response, mode);
       onClose();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Autentikasi gagal. Coba lagi.");
+      setError(caught instanceof ApiError ? caught.message : "Authentication failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -131,7 +131,7 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
                 minLength={3}
                 maxLength={120}
                 autoComplete="username"
-                placeholder="nama@kampus.ac.id or username"
+                placeholder="name@university.edu or username"
                 value={identifier}
                 onChange={(event) => setIdentifier(event.target.value)}
                 className="input-field"

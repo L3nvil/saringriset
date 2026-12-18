@@ -63,7 +63,7 @@ function LoginScreen({
       const response = await adminLogin(password);
       onLogin(response.token, response.warning);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Login gagal.");
+      setError(caught instanceof ApiError ? caught.message : "Sign in failed.");
     } finally {
       setLoading(false);
     }

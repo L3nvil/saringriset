@@ -4,6 +4,8 @@ import Home from "./pages/Home";
 
 const Admin = lazy(() => import("./pages/Admin"));
 const Manual = lazy(() => import("./pages/Manual"));
+const Login = lazy(() => import("./pages/Login"));
+const Account = lazy(() => import("./pages/Account"));
 
 function RouteFallback() {
   return (
@@ -22,6 +24,10 @@ export default function App() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
+        <Route path="/account" element={<Account />} />
+        <Route path="/profile" element={<Navigate to="/account" replace />} />
         <Route path="/manual" element={<Manual />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<Navigate to="/" replace />} />

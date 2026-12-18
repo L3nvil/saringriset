@@ -15,7 +15,7 @@ const PipelineDiagram = memo(function PipelineDiagram() {
           Extractive AI pipeline — zero generative rewriting
         </figcaption>
         <span className="font-mono text-xs text-muted">
-          10 PDFs → 5 rhetorical roles · [Hal. X] anchored
+          10 PDFs → 5 rhetorical roles · [p. X] anchored
         </span>
       </div>
 
@@ -74,7 +74,7 @@ const PipelineDiagram = memo(function PipelineDiagram() {
             <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#6e665c">02 · PARSE</text>
             <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">Page-Anchored Split</text>
             <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">2-column order + DOI</text>
-            <text x="16" y="85" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fill="#155e49">[Hal. X] + SHA-256</text>
+            <text x="16" y="85" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fill="#155e49">[p. X] + SHA-256</text>
           </g>
 
           {/* Connector 2 -> 3 */}

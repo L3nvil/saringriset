@@ -359,19 +359,19 @@ async def analyze_pdfs(
                 # Immediately drop raw PDF bytes from memory after extraction (UU PDP minimization).
                 data = b""
 
-            if settings.paywall_enabled:
-                # Spend only after successful parsing and classification.
-                new_balance = database.consume_credit(session_id)
-                if new_balance is None:
-                    paywall = True
-                    errors.append(
-                        {
-                            "filename": filename,
-                            "code": "PAYWALL",
-                            "message": "Kuota habis saat batch diproses. PDF ini tidak dikenai biaya.",
-                        }
-                    )
-                    break
+            # Spend only after successful parsing and classification so both free-plan
+            # usage and paid-pack balances stay accurate regardless of paywall mode.
+            new_balance = database.consume_credit(session_id)
+            if new_balance is None and settings.paywall_enabled:
+                paywall = True
+                errors.append(
+                    {
+                        "filename": filename,
+                        "code": "PAYWALL",
+                        "message": "Quota exhausted during batch processing. This PDF was not charged.",
+                    }
+                )
+                break
             papers.append(paper)
         except PDFParseError as exc:
             errors.append({"filename": filename, "code": "PDF_PARSE_ERROR", "message": str(exc)})

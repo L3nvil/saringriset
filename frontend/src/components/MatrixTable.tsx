@@ -112,7 +112,7 @@ const EvidenceCard = memo(function EvidenceCard({
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="folio-tag" title={`Page ${cell.page}`}>
-            [Hal. {cell.page}]
+            [p. {cell.page}]
           </span>
           <ConfidenceReadout value={cell.confidence} />
         </div>
@@ -219,7 +219,7 @@ function pageAnchors(paper: MatrixPaper): string {
   return pages.size
     ? Array.from(pages)
         .sort((a, b) => a - b)
-        .map((page) => `Hal. ${page}`)
+        .map((page) => `p. ${page}`)
         .join(", ")
     : "—";
 }
@@ -402,7 +402,7 @@ const MatrixTable = memo(function MatrixTable({
                   className="btn-danger-outline btn-sm"
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  Hapus Data
+                  Delete Data
                 </button>
               )}
             </div>
@@ -736,7 +736,7 @@ const MatrixTable = memo(function MatrixTable({
         {/* Compact legend */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-raised/70 px-4 py-3 sm:px-5">
           <span className="font-mono text-xs text-secondary">
-            [Hal. X] = exact PDF page anchor · Click Audit to verify 5-role scores
+            [p. X] = exact PDF page anchor · Click Audit to verify 5-role scores
           </span>
           <div className="tabular flex flex-wrap items-center gap-3 font-mono text-xs text-secondary">
             <span className="inline-flex items-center gap-1.5">

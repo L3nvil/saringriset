@@ -156,12 +156,10 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
               type="button"
               onClick={() => setPaperIndex(idx)}
               aria-pressed={selected}
-              className={`flex w-full min-w-0 cursor-pointer items-start justify-between gap-2.5 border-b-2 px-3.5 py-2.5 text-left transition-colors duration-150 ease-archival ${
+              className={`flex w-full min-w-0 cursor-pointer items-start justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors duration-150 ease-archival ${
                 idx > 0 ? "border-t border-t-hairline sm:border-l sm:border-l-hairline sm:border-t-0" : ""
               } ${
-                selected
-                  ? "border-b-pine bg-pine-soft/75"
-                  : "border-b-transparent hover:bg-pine-soft/35"
+                selected ? "bg-pine-soft/75" : "bg-surface hover:bg-pine-soft/35"
               }`}
             >
               <div className="min-w-0 flex-1">
@@ -209,47 +207,54 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
           })}
         </div>
 
-        <div className="mt-3 min-h-[126px] rounded-lg border border-hairline bg-canvas p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-secondary">
-              {activeCell.role}
-            </span>
-            <div className="flex items-center gap-2.5">
-              <span className="folio-tag">[Hal. {activeCell.page}]</span>
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary tabular">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${dotClass(activeCell.confidence)}`}
-                  aria-hidden="true"
-                />
-                {activeCell.confidence}%
-              </span>
-            </div>
-          </div>
-          <blockquote className="mt-2.5 text-[13.5px] leading-relaxed text-ink">
-            “{activeCell.quote}”
-          </blockquote>
-        </div>
-
-        <div className="mt-3 divide-y divide-hairline rounded-lg border border-hairline bg-raised/40">
-          {paper.cells.map((cell, idx) => {
-            const active = idx === activeRoleIndex;
-            return (
-              <button
-                key={cell.role}
-                type="button"
-                onClick={() => setActiveRoleIndex(idx)}
-                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-left text-xs transition-colors duration-150 ease-archival ${
-                  active ? "bg-surface font-medium text-ink" : "text-secondary hover:text-ink"
-                }`}
-              >
-                <span className="truncate">{cell.short}</span>
-                <span className="flex shrink-0 items-center gap-2.5 font-mono text-[11px] tabular">
-                  <span className="text-muted">[Hal. {cell.page}]</span>
-                  <span className="w-8 text-right text-ink">{cell.confidence}%</span>
+        <div className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
+          <div className="flex flex-col justify-between rounded-lg border border-hairline bg-canvas p-4">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-secondary">
+                  {activeCell.role}
                 </span>
-              </button>
-            );
-          })}
+                <div className="flex items-center gap-2.5">
+                  <span className="folio-tag">[p. {activeCell.page}]</span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary tabular">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${dotClass(activeCell.confidence)}`}
+                      aria-hidden="true"
+                    />
+                    {activeCell.confidence}%
+                  </span>
+                </div>
+              </div>
+              <blockquote className="mt-3 text-sm leading-relaxed text-ink">
+                “{activeCell.quote}”
+              </blockquote>
+            </div>
+            <p className="mt-4 font-mono text-xs text-muted">
+              {paper.meta} · {paper.pages}p · Substring verified
+            </p>
+          </div>
+
+          <div className="divide-y divide-hairline overflow-hidden rounded-lg border border-hairline bg-raised/40">
+            {paper.cells.map((cell, idx) => {
+              const active = idx === activeRoleIndex;
+              return (
+                <button
+                  key={cell.role}
+                  type="button"
+                  onClick={() => setActiveRoleIndex(idx)}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs transition-colors duration-150 ease-archival ${
+                    active ? "bg-surface font-medium text-ink" : "text-secondary hover:text-ink"
+                  }`}
+                >
+                  <span className="truncate">{cell.short}</span>
+                  <span className="flex shrink-0 items-center gap-2.5 font-mono text-xs tabular">
+                    <span className="text-muted">[p. {cell.page}]</span>
+                    <span className="w-8 text-right text-ink">{cell.confidence}%</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

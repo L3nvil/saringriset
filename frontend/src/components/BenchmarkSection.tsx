@@ -255,14 +255,10 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                     type="button"
                     onClick={() => setSelectedModelId(row.id)}
                     aria-pressed={isSelected}
-                    className={`block w-full cursor-pointer border-l-[3px] px-4 py-3 text-left transition-colors duration-150 ease-archival ${
+                    className={`block w-full cursor-pointer px-4 py-3 text-left transition-colors duration-150 ease-archival ${
                       idx > 0 ? "border-t border-t-hairline" : ""
                     } ${
-                      isSelected
-                        ? "border-l-pine bg-pine-soft/80"
-                        : row.highlight
-                          ? "border-l-transparent bg-pine-soft/30 hover:bg-pine-soft/55"
-                          : "border-l-transparent bg-surface hover:bg-pine-soft/35"
+                      isSelected ? "bg-pine-soft/80" : "bg-surface hover:bg-pine-soft/35"
                     }`}
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">

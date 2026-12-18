@@ -65,7 +65,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
       if (caught instanceof ApiError) {
         setError(caught.message);
       } else {
-        setError("Kode gagal ditukar. Coba lagi.");
+        setError("Failed to redeem access code. Please try again.");
       }
     } finally {
       setLoading(false);
@@ -73,9 +73,9 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
   }
 
   const waMessage =
-    `Halo Admin SaringRiset AI, saya sudah bayar QRIS ` +
-    `${formatIDR(pack.price_idr)} untuk Paket ${pack.credits} PDF. ` +
-    `Mohon kirimkan kode aksesnya.`;
+    `Hello SaringRiset AI Admin, I have completed the QRIS payment of ` +
+    `${formatIDR(pack.price_idr)} for the ${pack.credits} PDF Pack. ` +
+    `Please send my access code.`;
 
   return (
     <div
@@ -97,7 +97,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-5 py-4 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 id="paywall-title" className="font-display text-xl font-medium text-ink sm:text-2xl">
-              Paket {pack.credits} PDF · {formatIDR(pack.price_idr)}
+              {pack.credits} PDF Pack · {formatIDR(pack.price_idr)}
             </h2>
             {balance ? (
               <span className="rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-xs text-secondary tabular">
@@ -121,13 +121,13 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
               <CheckCircle2 size={24} strokeWidth={1.75} aria-hidden="true" />
             </div>
             <h3 className="mt-4 font-display text-2xl font-medium text-ink">
-              +{pack.credits} PDF Aktif
+              +{pack.credits} PDFs Activated
             </h3>
             <p className="mt-1.5 text-sm text-secondary">
-              Total kuota: <strong className="font-mono font-medium text-ink tabular">{success.balance.total_remaining} PDF</strong>
+              Total quota: <strong className="font-mono font-medium text-ink tabular">{success.balance.total_remaining} PDF</strong>
             </p>
             <button type="button" onClick={onClose} className="btn-primary mt-6 w-full sm:w-auto">
-              Lanjut Analisis
+              Continue Analysis
             </button>
           </div>
         ) : (
@@ -137,7 +137,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 {qrFailed ? (
                   <div className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-hairline-strong bg-raised/50 p-4 text-center">
                     <span className="font-display text-2xl font-medium text-ink">QRIS</span>
-                    <p className="mt-2 text-xs text-secondary">Hubungi WhatsApp admin</p>
+                    <p className="mt-2 text-xs text-secondary">Contact admin on WhatsApp</p>
                   </div>
                 ) : (
                   <img
@@ -164,7 +164,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
               <ol className="flex items-center justify-between gap-2 border-b border-hairline pb-4 text-xs font-medium text-ink">
                 {[
                   ["1", "Scan QRIS"],
-                  ["2", "Bukti via WA"],
+                  ["2", "Send receipt"],
                   ["3", "Redeem Code"],
                 ].map(([num, label]) => (
                   <li key={num} className="flex items-center gap-1.5">
@@ -183,7 +183,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 className="btn-secondary mt-4 w-full border-pine/30 text-pine hover:bg-pine-soft"
               >
                 <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />
-                Konfirmasi WhatsApp
+                Confirm via WhatsApp
               </a>
 
               <form onSubmit={submit} className="mt-5 space-y-3 border-t border-hairline pt-4">

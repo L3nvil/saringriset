@@ -1,9 +1,9 @@
 export const ROLES = [
-  { key: "BACKGROUND", label: "Latar Belakang", short: "Background", hint: "Konteks, masalah, celah penelitian" },
-  { key: "OBJECTIVE", label: "Tujuan", short: "Objective", hint: "Aim, purpose, pertanyaan penelitian" },
-  { key: "METHODS", label: "Metode", short: "Methods", hint: "Desain, sampel, instrumen, analisis" },
-  { key: "RESULTS", label: "Hasil", short: "Results", hint: "Temuan, angka, uji statistik" },
-  { key: "CONCLUSIONS", label: "Kesimpulan & Gap", short: "Conclusions", hint: "Implikasi, saran, keterbatasan" },
+  { key: "BACKGROUND", label: "Background", short: "Background", hint: "Context, problem statement, research gap" },
+  { key: "OBJECTIVE", label: "Objective", short: "Objective", hint: "Aim, purpose, research questions" },
+  { key: "METHODS", label: "Methods", short: "Methods", hint: "Study design, sample, instruments, analysis" },
+  { key: "RESULTS", label: "Results", short: "Results", hint: "Findings, metrics, statistical tests" },
+  { key: "CONCLUSIONS", label: "Conclusions & Gaps", short: "Conclusions", hint: "Implications, recommendations, limitations" },
 ] as const;
 
 export type RoleKey = (typeof ROLES)[number]["key"];
@@ -299,12 +299,12 @@ async function parseError(response: Response): Promise<ApiError> {
   const detail = (payload as { detail?: unknown } | null)?.detail;
   if (detail && typeof detail === "object") {
     const obj = detail as { code?: string; message?: string };
-    return new ApiError(obj.message || "Permintaan gagal.", response.status, obj.code || "API_ERROR", payload);
+    return new ApiError(obj.message || "Request failed.", response.status, obj.code || "API_ERROR", payload);
   }
   if (typeof detail === "string") {
     return new ApiError(detail, response.status, "API_ERROR", payload);
   }
-  return new ApiError(`Permintaan gagal (HTTP ${response.status}).`, response.status, "API_ERROR", payload);
+  return new ApiError(`Request failed (HTTP ${response.status}).`, response.status, "API_ERROR", payload);
 }
 
 function headersFor(options: RequestOptions): Headers {
@@ -599,7 +599,7 @@ export function formatIDR(value: number): string {
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   try {
-    return new Intl.DateTimeFormat("id-ID", {
+    return new Intl.DateTimeFormat("en-US", {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(value));

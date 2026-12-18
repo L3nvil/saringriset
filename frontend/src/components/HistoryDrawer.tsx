@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, FolderOpen, LogOut, Trash2, UserX, X } from "lucide-react";
+import { Download, FolderOpen, Trash2, X } from "lucide-react";
 import {
   ApiError,
-  authDeleteAccount,
   deleteJob,
   exportMatrix,
   formatDate,
   getJob,
   listJobs,
-  setUserToken,
   type AnalyzeResponse,
   type ExportFormat,
   type SavedJobSummary,
@@ -21,8 +19,6 @@ interface Props {
   onClose: () => void;
   user: UserAccount | null;
   onOpenJob: (result: AnalyzeResponse) => void;
-  onSignedOut: () => void;
-  onAccountDeleted: () => void;
   onToast: (message: string) => void;
 }
 
@@ -31,29 +27,23 @@ export default function HistoryDrawer({
   onClose,
   user,
   onOpenJob,
-  onSignedOut,
-  onAccountDeleted,
   onToast,
 }: Props) {
   const [jobs, setJobs] = useState<SavedJobSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
-  const [deletingAccount, setDeletingAccount] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
 
   useModalFocusTrap({
     open,
     containerRef: drawerRef,
     onClose,
-    disableEscape: deletingAccount,
   });
 
   useEffect(() => {
     if (!open) return;
     setError("");
-    setConfirmDeleteAccount(false);
     setLoading(true);
     listJobs()
       .then((res) => setJobs(res.jobs))
@@ -97,27 +87,6 @@ export default function HistoryDrawer({
     }
   }
 
-  function handleSignOut() {
-    setUserToken(null);
-    onSignedOut();
-    onClose();
-  }
-
-  async function handleDeleteAccount() {
-    setDeletingAccount(true);
-    setError("");
-    try {
-      await authDeleteAccount();
-      setUserToken(null);
-      onAccountDeleted();
-      onClose();
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Account deletion failed.");
-    } finally {
-      setDeletingAccount(false);
-    }
-  }
-
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end"
@@ -128,9 +97,7 @@ export default function HistoryDrawer({
       <div
         className="animate-backdrop-in absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
         aria-hidden="true"
-        onClick={() => {
-          if (!deletingAccount) onClose();
-        }}
+        onClick={onClose}
       />
       <aside
         ref={drawerRef}
@@ -151,7 +118,6 @@ export default function HistoryDrawer({
           <button
             type="button"
             onClick={onClose}
-            disabled={deletingAccount}
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 ease-archival hover:bg-raised hover:text-ink"
             aria-label="Close history"
           >
@@ -229,53 +195,6 @@ export default function HistoryDrawer({
             </ul>
           )}
         </div>
-
-        {user && (
-          <div className="border-t border-hairline bg-canvas p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <button type="button" onClick={handleSignOut} className="btn-secondary btn-sm">
-                <LogOut size={14} strokeWidth={1.6} aria-hidden="true" />
-                Sign out
-              </button>
-              {!confirmDeleteAccount ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteAccount(true)}
-                  className="btn-danger-outline btn-sm"
-                >
-                  <UserX size={14} strokeWidth={1.6} aria-hidden="true" />
-                  Delete account
-                </button>
-              ) : null}
-            </div>
-
-            {confirmDeleteAccount && (
-              <div className="rounded-lg border border-danger/25 bg-danger-soft p-3 text-xs">
-                <p className="font-medium text-danger">
-                  Permanently delete account and all saved matrices (UU PDP)?
-                </p>
-                <div className="mt-2.5 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteAccount()}
-                    disabled={deletingAccount}
-                    className="btn-danger btn-sm flex-1"
-                  >
-                    {deletingAccount ? "Deleting…" : "Yes, delete all"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDeleteAccount(false)}
-                    disabled={deletingAccount}
-                    className="btn-secondary btn-sm flex-1"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
       </aside>
     </div>
   );

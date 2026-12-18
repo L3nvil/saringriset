@@ -37,11 +37,11 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
     try {
       const result = await deleteMyData();
       setPhase("done");
-      setMessage(`${result.jobs_deleted} job & ${result.usage_logs_deleted} log dihapus permanen.`);
+      setMessage(`${result.jobs_deleted} job(s) and ${result.usage_logs_deleted} log(s) permanently deleted.`);
       onDeleted();
     } catch (caught) {
       setPhase("error");
-      setMessage(caught instanceof ApiError ? caught.message : "Penghapusan gagal. Coba lagi.");
+      setMessage(caught instanceof ApiError ? caught.message : "Deletion failed. Please try again.");
     }
   }
 
@@ -67,7 +67,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-5 py-4 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 id="privacy-title" className="font-display text-xl font-medium text-ink">
-              Privasi &amp; Data
+              Privacy &amp; Data
             </h2>
             <span className="rounded-md bg-pine-soft px-2 py-0.5 font-mono text-xs font-medium text-pine">
               UU PDP No. 27/2022
@@ -119,9 +119,9 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
           <div className="rounded-xl border border-caution/25 bg-caution-soft p-4" aria-live="polite">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
-                <h3 className="text-sm font-semibold text-ink">Hapus Semua Data Sesi</h3>
+                <h3 className="text-sm font-semibold text-ink">Delete All Session Data</h3>
                 <p className="mt-0.5 text-xs text-secondary">
-                  Permanen · kuota gratis tidak direset.
+                  Permanent · free quota is not reset.
                 </p>
               </div>
               {phase === "idle" || phase === "error" || phase === "deleting" ? (
@@ -132,7 +132,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
                   disabled={phase === "deleting"}
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {phase === "deleting" ? "Deleting…" : "Hapus Data"}
+                  {phase === "deleting" ? "Deleting…" : "Delete Data"}
                 </button>
               ) : null}
             </div>
@@ -147,10 +147,10 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
             {phase === "confirm" && (
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <button type="button" onClick={removeEverything} className="btn-danger btn-sm flex-1" autoFocus>
-                  Ya, Hapus Permanen
+                  Yes, Delete Permanently
                 </button>
                 <button type="button" onClick={() => setPhase("idle")} className="btn-secondary btn-sm flex-1">
-                  Batal
+                  Cancel
                 </button>
               </div>
             )}

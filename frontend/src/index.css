@@ -124,19 +124,19 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    :where(.btn-primary:hover:not(:disabled)) {
+    .btn-primary:hover:where(:not(:disabled)) {
       @apply bg-pine-hover;
     }
-    :where(.btn-secondary:hover:not(:disabled)) {
+    .btn-secondary:hover:where(:not(:disabled)) {
       @apply border-action-border-hover bg-pine-soft text-pine-hover;
     }
-    :where(.btn-danger:hover:not(:disabled)) {
+    .btn-danger:hover:where(:not(:disabled)) {
       @apply bg-danger/90;
     }
-    :where(.btn-danger-outline:hover:not(:disabled)) {
+    .btn-danger-outline:hover:where(:not(:disabled)) {
       @apply border-danger/55 bg-danger-soft text-danger;
     }
-    :where(.btn-micro:hover:not(:disabled)) {
+    .btn-micro:hover:where(:not(:disabled)) {
       @apply border-action-border-hover bg-pine-soft text-pine-hover;
     }
   }

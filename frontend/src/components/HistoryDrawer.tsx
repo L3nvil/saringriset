@@ -4,7 +4,6 @@ import {
   ApiError,
   deleteJob,
   exportMatrix,
-  formatDate,
   getJob,
   listJobs,
   type AnalyzeResponse,
@@ -12,6 +11,7 @@ import {
   type SavedJobSummary,
   type UserAccount,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 import { useModalFocusTrap } from "./useModalFocusTrap";
 
 interface Props {
@@ -29,6 +29,7 @@ export default function HistoryDrawer({
   onOpenJob,
   onToast,
 }: Props) {
+  const { t, formatDate } = useLanguage();
   const [jobs, setJobs] = useState<SavedJobSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -47,9 +48,9 @@ export default function HistoryDrawer({
     setLoading(true);
     listJobs()
       .then((res) => setJobs(res.jobs))
-      .catch((caught) => setError(caught instanceof ApiError ? caught.message : "Failed to load history."))
+      .catch((caught) => setError(caught instanceof ApiError ? caught.message : t.history.errLoadHistory))
       .finally(() => setLoading(false));
-  }, [open, user]);
+  }, [open, user, t.history.errLoadHistory]);
 
   if (!open) return null;
 
@@ -60,9 +61,9 @@ export default function HistoryDrawer({
       const detail = await getJob(jobId);
       onOpenJob(detail.result);
       onClose();
-      onToast("Loaded saved matrix");
+      onToast(t.history.toastLoaded);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Failed to load matrix.");
+      setError(caught instanceof ApiError ? caught.message : t.history.errLoadMatrix);
     } finally {
       setOpeningId(null);
     }
@@ -72,18 +73,18 @@ export default function HistoryDrawer({
     try {
       await deleteJob(jobId);
       setJobs((current) => current.filter((item) => item.id !== jobId));
-      onToast("Matrix deleted");
+      onToast(t.history.toastDeleted);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Failed to delete matrix.");
+      setError(caught instanceof ApiError ? caught.message : t.history.errDeleteMatrix);
     }
   }
 
   async function handleQuickExport(jobId: string, fmt: ExportFormat) {
     try {
       await exportMatrix(fmt, [], jobId);
-      onToast(`Downloaded .${fmt}`);
+      onToast(t.history.toastDownloaded(fmt));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Export failed.");
+      setError(caught instanceof ApiError ? caught.message : t.history.errExport);
     }
   }
 
@@ -107,19 +108,19 @@ export default function HistoryDrawer({
         <div className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="min-w-0">
             <h2 id="history-drawer-title" className="font-display text-xl font-medium text-ink">
-              My Matrices
+              {t.history.title}
             </h2>
             {user ? (
               <p className="truncate font-mono text-xs text-muted">{user.identifier}</p>
             ) : (
-              <p className="font-mono text-xs text-muted">Current browser session (24h TTL)</p>
+              <p className="font-mono text-xs text-muted">{t.history.guestSubtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 ease-archival hover:bg-raised hover:text-ink"
-            aria-label="Close history"
+            aria-label={t.history.closeAria}
           >
             <X size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -143,7 +144,7 @@ export default function HistoryDrawer({
             </div>
           ) : jobs.length === 0 ? (
             <div className="rounded-xl border border-dashed border-hairline-strong bg-canvas p-6 text-center text-xs text-secondary">
-              No saved matrices yet. Upload PDFs or run a Sample PDF to save one here.
+              {t.history.empty}
             </div>
           ) : (
             <ul className="space-y-3">
@@ -163,8 +164,8 @@ export default function HistoryDrawer({
                       type="button"
                       onClick={() => void handleDeleteJob(job.id)}
                       className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-danger-soft hover:text-danger"
-                      aria-label={`Delete matrix ${job.id.slice(0, 8)}`}
-                      title="Delete matrix"
+                      aria-label={t.history.deleteAria(job.id.slice(0, 8))}
+                      title={t.history.deleteTitle}
                     >
                       <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
                     </button>
@@ -177,7 +178,7 @@ export default function HistoryDrawer({
                       className="btn-primary min-h-[32px] px-2.5 text-xs"
                     >
                       <FolderOpen size={13} strokeWidth={1.75} aria-hidden="true" />
-                      {openingId === job.id ? "Opening…" : "Open"}
+                      {openingId === job.id ? t.common.opening : t.common.open}
                     </button>
                     {(["xlsx", "docx", "bib", "ris"] as const).map((fmt) => (
                       <button

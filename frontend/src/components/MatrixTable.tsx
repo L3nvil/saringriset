@@ -8,6 +8,7 @@ import {
   type MatrixPaper,
   type RoleKey,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 import AuditDrawer, { type AuditTarget } from "./AuditDrawer";
 
 interface Props {
@@ -23,19 +24,26 @@ interface Props {
   onDeleteData?: () => void;
 }
 
-function confidenceTone(value: number): { dot: string; text: string; label: string } {
-  if (value >= 0.75) return { dot: "bg-positive", text: "text-ink", label: "High" };
-  if (value >= 0.5) return { dot: "bg-caution", text: "text-caution", label: "Mid" };
-  return { dot: "bg-muted", text: "text-muted", label: "Low" };
+function confidenceTone(value: number): { dot: string; text: string; tier: "high" | "mid" | "low" } {
+  if (value >= 0.75) return { dot: "bg-positive", text: "text-ink", tier: "high" };
+  if (value >= 0.5) return { dot: "bg-caution", text: "text-caution", tier: "mid" };
+  return { dot: "bg-muted", text: "text-muted", tier: "low" };
 }
 
 function ConfidenceReadout({ value }: { value: number }) {
+  const { t } = useLanguage();
   const tone = confidenceTone(value);
   const pct = Math.round(value * 100);
+  const tierLabel =
+    tone.tier === "high"
+      ? t.matrix.confHigh
+      : tone.tier === "mid"
+        ? t.matrix.confMid
+        : t.matrix.confLow;
   return (
     <span
       className={`inline-flex items-center gap-1.5 font-mono text-xs tabular ${tone.text}`}
-      title={`Model confidence ${pct}% (${tone.label})`}
+      title={t.matrix.confidenceTooltip(pct, tierLabel)}
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden="true" />
       {pct}%
@@ -72,6 +80,7 @@ const EvidenceCard = memo(function EvidenceCard({
   query: string;
   onInspect: (target: AuditTarget) => void;
 }) {
+  const { t, roleShort, pageTag } = useLanguage();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -111,8 +120,8 @@ const EvidenceCard = memo(function EvidenceCard({
       </p>
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="folio-tag" title={`Page ${cell.page}`}>
-            [p. {cell.page}]
+          <span className="folio-tag" title={t.matrix.pageTooltip(cell.page)}>
+            {pageTag(cell.page)}
           </span>
           <ConfidenceReadout value={cell.confidence} />
         </div>
@@ -120,18 +129,18 @@ const EvidenceCard = memo(function EvidenceCard({
           type="button"
           onClick={() => onInspect({ paper, role, cell })}
           className="btn-micro min-h-[26px] px-2 py-0.5 text-[11px]"
-          title="Inspect 5-role probabilities, SHA-256 page hash, and AI limitations"
+          title={t.matrix.auditTitle}
         >
           <ShieldCheck size={12} strokeWidth={1.6} aria-hidden="true" />
-          Audit
+          {t.matrix.auditBtn}
         </button>
       </div>
       <button
         type="button"
         onClick={copy}
         className="absolute right-1.5 top-1.5 inline-flex h-8 w-8 cursor-pointer touch-manipulation items-center justify-center rounded-md text-muted opacity-85 transition-[opacity,background-color,color,transform] duration-150 ease-archival hover:bg-raised hover:text-ink focus:opacity-100 active:scale-[0.95] sm:opacity-50 sm:group-hover:opacity-100"
-        aria-label={`Copy ${role.toLowerCase()} quote from page ${cell.page}`}
-        title="Copy verbatim"
+        aria-label={t.matrix.copyQuoteAria(roleShort(role), cell.page)}
+        title={t.matrix.copyVerbatimTitle}
       >
         {copied ? (
           <Check size={15} strokeWidth={1.75} className="text-positive" aria-hidden="true" />
@@ -140,11 +149,11 @@ const EvidenceCard = memo(function EvidenceCard({
         )}
       </button>
       <span className="sr-only" aria-live="polite">
-        {copied ? "Copied" : ""}
+        {copied ? t.common.copied : ""}
       </span>
       {copied && (
         <span className="pointer-events-none absolute right-10 top-2 rounded-md border border-hairline bg-ink px-2 py-0.5 text-[11px] font-medium text-surface">
-          Copied
+          {t.common.copied}
         </span>
       )}
     </blockquote>
@@ -152,21 +161,27 @@ const EvidenceCard = memo(function EvidenceCard({
 });
 
 function EmptyCell({ filtered }: { filtered: boolean }) {
+  const { t } = useLanguage();
   return (
     <div
       className="flex min-h-[52px] items-center justify-center rounded-lg border border-dashed border-hairline-strong bg-canvas/50 px-3 py-2 text-xs text-muted"
-      title={filtered ? "Hidden by active filter" : "No high-confidence sentence found"}
+      title={filtered ? t.matrix.filteredTitle : t.matrix.noHighConfTitle}
     >
-      {filtered ? "Filtered out" : "—"}
+      {filtered ? t.matrix.filteredOut : "—"}
     </div>
   );
 }
 
 function PaperMeta({ paper }: { paper: MatrixPaper }) {
+  const { lang, t } = useLanguage();
   return (
     <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted tabular">
-      <span>{paper.page_count}p</span>
-      {paper.word_count ? <span>· {paper.word_count.toLocaleString("en-US")} words</span> : null}
+      <span>{t.common.pageCountShort(paper.page_count)}</span>
+      {paper.word_count ? (
+        <span>
+          · {paper.word_count.toLocaleString(lang === "id" ? "id-ID" : "en-US")} {t.matrix.wordsUnit}
+        </span>
+      ) : null}
       {paper.engine ? (
         <span className="max-w-[165px] truncate" title={paper.engine}>
           · {paper.engine}
@@ -177,6 +192,7 @@ function PaperMeta({ paper }: { paper: MatrixPaper }) {
 }
 
 function CopyApaButton({ paper }: { paper: MatrixPaper }) {
+  const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   async function copyApa() {
@@ -193,25 +209,25 @@ function CopyApaButton({ paper }: { paper: MatrixPaper }) {
     <button
       type="button"
       onClick={copyApa}
-      className="btn-micro mt-2 min-h-[28px] min-w-[104px] px-2.5 py-0.5 text-[11px]"
+      className="btn-micro mt-2 min-h-[28px] min-w-[108px] whitespace-nowrap px-2.5 py-0.5 text-[11px]"
       title={formatApa7(paper)}
     >
       {copied ? (
         <>
           <Check size={12} className="text-positive" aria-hidden="true" />
-          APA copied
+          {t.matrix.apaCopied}
         </>
       ) : (
         <>
           <BookOpen size={12} aria-hidden="true" />
-          Copy APA 7
+          {t.matrix.copyApa}
         </>
       )}
     </button>
   );
 }
 
-function pageAnchors(paper: MatrixPaper): string {
+function pageAnchors(paper: MatrixPaper, formatPage: (page: number) => string): string {
   const pages = new Set<number>();
   for (const role of ROLES) {
     for (const cell of paper.roles[role.key] ?? []) pages.add(cell.page);
@@ -219,19 +235,20 @@ function pageAnchors(paper: MatrixPaper): string {
   return pages.size
     ? Array.from(pages)
         .sort((a, b) => a - b)
-        .map((page) => `p. ${page}`)
+        .map((page) => formatPage(page))
         .join(", ")
     : "—";
 }
 
 const PaperHeader = memo(function PaperHeader({ paper }: { paper: MatrixPaper }) {
+  const { t } = useLanguage();
   return (
     <>
       <p className="overflow-wrap-anywhere font-display text-[15px] font-medium leading-snug text-ink">
         {paper.title || paper.filename}
       </p>
       <p className="mt-1 overflow-wrap-anywhere text-xs text-secondary">
-        {paper.authors || "Unknown author"} ({paper.year || "—"})
+        {paper.authors || t.common.unknownAuthor} ({paper.year || "—"})
       </p>
       <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-muted">
         {paper.filename}
@@ -260,6 +277,7 @@ const MatrixTable = memo(function MatrixTable({
   exporting = null,
   onDeleteData,
 }: Props) {
+  const { lang, t, roleLabel, pageShort } = useLanguage();
   const [paperFilter, setPaperFilter] = useState<"all" | number>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const deferredQuery = useDeferredValue(searchQuery);
@@ -311,7 +329,7 @@ const MatrixTable = memo(function MatrixTable({
       entries.push({
         paper,
         originalIndex,
-        anchors: pageAnchors(paper),
+        anchors: pageAnchors(paper, pageShort),
         roles: roleMap,
       });
     }
@@ -323,7 +341,7 @@ const MatrixTable = memo(function MatrixTable({
       totalWords: wordTotal,
       savedMinutes: minutes,
     };
-  }, [paperFilter, papers, normalizedQuery, minConfidence]);
+  }, [paperFilter, papers, normalizedQuery, minConfidence, pageShort]);
 
   if (!papers.length) return null;
 
@@ -335,14 +353,15 @@ const MatrixTable = memo(function MatrixTable({
           <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink">
-                Literature Matrix
+                {t.matrix.title}
               </h2>
               <span className="cursor-default select-none rounded-md bg-pine-soft px-2 py-0.5 font-mono text-xs font-medium text-pine-ink">
-                {isSample ? "Sample · Verbatim" : "Verbatim"}
+                {isSample ? t.matrix.sampleVerbatim : t.matrix.verbatim}
               </span>
               <span className="font-mono text-xs text-secondary tabular">
                 {processed ?? preparedEntries.length}
-                {requested && requested !== processed ? `/${requested}` : ""} PDF · {totalQuotes} quotes
+                {requested && requested !== processed ? `/${requested}` : ""} PDF ·{" "}
+                {t.matrix.quoteCount(totalQuotes)}
                 {processingMs ? ` · ${processingMs} ms` : ""}
               </span>
               {jobId ? (
@@ -362,7 +381,7 @@ const MatrixTable = memo(function MatrixTable({
                     disabled={exporting !== null}
                   >
                     <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {exporting === "xlsx" ? "Export…" : ".xlsx"}
+                    {exporting === "xlsx" ? t.matrix.exporting : ".xlsx"}
                   </button>
                   <button
                     type="button"
@@ -371,14 +390,14 @@ const MatrixTable = memo(function MatrixTable({
                     disabled={exporting !== null}
                   >
                     <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-                    {exporting === "docx" ? "Export…" : ".docx"}
+                    {exporting === "docx" ? t.matrix.exporting : ".docx"}
                   </button>
                   <button
                     type="button"
                     onClick={() => onExport("bib")}
                     className="btn-secondary btn-sm min-w-[74px] font-mono"
                     disabled={exporting !== null}
-                    title="Export BibTeX for LaTeX / Zotero / Mendeley"
+                    title={t.matrix.bibTitle}
                   >
                     <Download size={13} strokeWidth={1.75} aria-hidden="true" />
                     {exporting === "bib" ? "…" : ".bib"}
@@ -388,7 +407,7 @@ const MatrixTable = memo(function MatrixTable({
                     onClick={() => onExport("ris")}
                     className="btn-secondary btn-sm min-w-[74px] font-mono"
                     disabled={exporting !== null}
-                    title="Export RIS for Mendeley / Zotero / EndNote"
+                    title={t.matrix.risTitle}
                   >
                     <Download size={13} strokeWidth={1.75} aria-hidden="true" />
                     {exporting === "ris" ? "…" : ".ris"}
@@ -399,10 +418,10 @@ const MatrixTable = memo(function MatrixTable({
                 <button
                   type="button"
                   onClick={onDeleteData}
-                  className="btn-danger-outline btn-sm"
+                  className="btn-danger-outline btn-sm whitespace-nowrap"
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  Delete Data
+                  {t.matrix.deleteData}
                 </button>
               )}
             </div>
@@ -411,11 +430,14 @@ const MatrixTable = memo(function MatrixTable({
           {/* Information Overload reduction readout */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3.5 py-2 text-xs text-secondary">
             <span className="tabular font-mono text-ink">
-              Information overload reduced: {totalWords.toLocaleString("en-US")} words → {totalQuotes}{" "}
-              verbatim quotes · ~{savedMinutes} min initial triage saved
+              {t.matrix.overloadReadout(
+                totalWords.toLocaleString(lang === "id" ? "id-ID" : "en-US"),
+                totalQuotes,
+                savedMinutes,
+              )}
             </span>
             <span className="font-mono text-[11px] text-pine">
-              Click Audit on any quote to inspect 5-role scores &amp; SHA-256 hash
+              {t.matrix.auditHint}
             </span>
           </div>
 
@@ -423,7 +445,7 @@ const MatrixTable = memo(function MatrixTable({
           <div className="mt-3.5 flex flex-col gap-3 border-t border-hairline pt-3.5 md:flex-row md:items-center md:justify-between">
             <div className="relative flex-1 md:max-w-md">
               <label htmlFor="matrix-search" className="sr-only">
-                Search quotes, methods, or numbers
+                {t.matrix.searchLabel}
               </label>
               <Search
                 size={15}
@@ -436,7 +458,7 @@ const MatrixTable = memo(function MatrixTable({
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search quotes, methods, p-value…"
+                placeholder={t.matrix.searchPlaceholder}
                 className="input-field pl-9 pr-9"
               />
               {searchQuery && (
@@ -444,7 +466,7 @@ const MatrixTable = memo(function MatrixTable({
                   type="button"
                   onClick={() => setSearchQuery("")}
                   className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink"
-                  aria-label="Clear search"
+                  aria-label={t.matrix.clearSearch}
                 >
                   <X size={15} strokeWidth={1.5} aria-hidden="true" />
                 </button>
@@ -455,17 +477,17 @@ const MatrixTable = memo(function MatrixTable({
               <div
                 className="inline-flex rounded-lg border border-action-border bg-white p-0.5 shadow-btn"
                 role="group"
-                aria-label="Confidence filter"
+                aria-label={t.matrix.confidenceFilterAria}
               >
                 {(
                   [
-                    [0, "All"],
+                    [0, t.matrix.all],
                     [0.5, "≥50%"],
                     [0.75, "≥75%"],
                   ] as const
                 ).map(([threshold, label]) => (
                   <button
-                    key={label}
+                    key={threshold}
                     type="button"
                     onClick={() => setMinConfidence(threshold)}
                     aria-pressed={minConfidence === threshold}
@@ -486,13 +508,13 @@ const MatrixTable = memo(function MatrixTable({
                 aria-pressed={compact}
                 className="btn-secondary btn-sm min-w-[82px]"
               >
-                {compact ? "Comfort" : "Compact"}
+                {compact ? t.matrix.comfort : t.matrix.compact}
               </button>
             </div>
           </div>
 
           {papers.length > 1 && (
-            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Paper filter">
+            <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={t.matrix.paperFilterAria}>
               <button
                 type="button"
                 onClick={() => setPaperFilter("all")}
@@ -503,7 +525,7 @@ const MatrixTable = memo(function MatrixTable({
                     : "border-action-border bg-white text-pine-ink shadow-btn hover:border-action-border-hover hover:bg-pine-soft"
                 }`}
               >
-                All ({papers.length})
+                {t.matrix.allPapers(papers.length)}
               </button>
               {papers.map((paper, index) => (
                 <button
@@ -534,19 +556,19 @@ const MatrixTable = memo(function MatrixTable({
                   scope="col"
                   className="sticky left-0 z-30 w-[56px] min-w-[56px] border-r border-hairline bg-raised px-3 py-3 text-center font-mono text-xs font-medium text-secondary"
                 >
-                  No
+                  {t.matrix.colNo}
                 </th>
                 <th
                   scope="col"
                   className="sticky left-[56px] z-30 w-[280px] min-w-[280px] border-r border-hairline bg-raised px-4 py-3 text-xs font-medium text-secondary shadow-sticky-r"
                 >
-                  Paper &amp; citation
+                  {t.matrix.colPaper}
                 </th>
                 <th
                   scope="col"
                   className="w-[84px] min-w-[84px] border-r border-hairline px-3 py-3 text-xs font-medium text-secondary"
                 >
-                  Lang
+                  {t.matrix.colLang}
                 </th>
                 {ROLES.map((role) => (
                   <th
@@ -554,7 +576,7 @@ const MatrixTable = memo(function MatrixTable({
                     scope="col"
                     className="min-w-[250px] border-r border-hairline px-4 py-3 align-top"
                   >
-                    <span className="block text-xs font-semibold text-ink">{role.label}</span>
+                    <span className="block text-xs font-semibold text-ink">{roleLabel(role.key)}</span>
                     <span className="mt-0.5 block font-mono text-[11px] font-normal text-muted">
                       {role.key}
                     </span>
@@ -564,7 +586,7 @@ const MatrixTable = memo(function MatrixTable({
                   scope="col"
                   className="w-[120px] min-w-[120px] px-3.5 py-3 text-xs font-medium text-secondary"
                 >
-                  Anchors
+                  {t.matrix.colAnchors}
                 </th>
               </tr>
             </thead>
@@ -631,7 +653,7 @@ const MatrixTable = memo(function MatrixTable({
               {!preparedEntries.length && (
                 <tr>
                   <td colSpan={9} className="px-6 py-10 text-center text-sm text-secondary">
-                    No match for <strong>“{searchQuery}”</strong>.{" "}
+                    {t.matrix.noMatchFor} <strong>“{searchQuery}”</strong>.{" "}
                     <button
                       type="button"
                       onClick={() => {
@@ -641,7 +663,7 @@ const MatrixTable = memo(function MatrixTable({
                       }}
                       className="ml-1 font-medium text-pine underline underline-offset-2"
                     >
-                      Reset
+                      {t.common.reset}
                     </button>
                   </td>
                 </tr>
@@ -667,7 +689,7 @@ const MatrixTable = memo(function MatrixTable({
                 {paper.title || paper.filename}
               </h3>
               <p className="mt-1 overflow-wrap-anywhere text-xs text-secondary">
-                {paper.authors || "Unknown author"} ({paper.year || "—"})
+                {paper.authors || t.common.unknownAuthor} ({paper.year || "—"})
               </p>
               {paper.doi ? (
                 <p className="mt-0.5 overflow-wrap-anywhere font-mono text-[11px] text-pine">
@@ -686,7 +708,7 @@ const MatrixTable = memo(function MatrixTable({
                     <div key={role.key}>
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <h4 className="font-mono text-xs font-medium text-secondary">
-                          {role.label}
+                          {roleLabel(role.key)}
                         </h4>
                         <span className="tabular font-mono text-xs text-muted">
                           {cells.length}
@@ -717,7 +739,7 @@ const MatrixTable = memo(function MatrixTable({
           ))}
           {!preparedEntries.length && (
             <div className="rounded-xl border border-hairline bg-surface p-6 text-center text-sm text-secondary">
-              No matches.{" "}
+              {t.matrix.noMatches}{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -727,7 +749,7 @@ const MatrixTable = memo(function MatrixTable({
                 }}
                 className="font-medium text-pine underline underline-offset-2"
               >
-                Reset
+                {t.common.reset}
               </button>
             </div>
           )}
@@ -736,17 +758,17 @@ const MatrixTable = memo(function MatrixTable({
         {/* Compact legend */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-raised/70 px-4 py-3 sm:px-5">
           <span className="font-mono text-xs text-secondary">
-            [p. X] = exact PDF page anchor · Click Audit to verify 5-role scores
+            {t.matrix.legendAnchor}
           </span>
           <div className="tabular flex flex-wrap items-center gap-3 font-mono text-xs text-secondary">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-positive" aria-hidden="true" /> ≥75% High
+              <span className="h-2 w-2 rounded-full bg-positive" aria-hidden="true" /> {t.matrix.legendHigh}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-caution" aria-hidden="true" /> 50–74% Mid
+              <span className="h-2 w-2 rounded-full bg-caution" aria-hidden="true" /> {t.matrix.legendMid}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-muted" aria-hidden="true" /> &lt;50% Low
+              <span className="h-2 w-2 rounded-full bg-muted" aria-hidden="true" /> {t.matrix.legendLow}
             </span>
           </div>
         </div>

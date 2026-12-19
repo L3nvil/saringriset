@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { getBenchmarks, ROLES, type BenchmarkDataset, type BenchmarkModel } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 
 const FALLBACK_DATASETS: Record<string, BenchmarkDataset> = {
   pubmed: {
@@ -161,6 +162,7 @@ function f1HeatBg(score: number): string {
 }
 
 const BenchmarkSection = memo(function BenchmarkSection() {
+  const { lang, t, roleShort } = useLanguage();
   const [datasets, setDatasets] = useState<Record<string, BenchmarkDataset>>(FALLBACK_DATASETS);
   const [datasetKey, setDatasetKey] = useState<"pubmed" | "csabstruct">("pubmed");
   const [selectedModelId, setSelectedModelId] = useState<string>("scibert-doc");
@@ -204,18 +206,17 @@ const BenchmarkSection = memo(function BenchmarkSection() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink sm:text-3xl">
-              Multi-algorithm ML benchmark
+              {t.benchmark.title}
             </h2>
             <p className="mt-1.5 text-sm text-secondary">
-              Official document-disjoint test splits with zero leakage. Select any model to inspect
-              per-class F1 and confusion matrix.
+              {t.benchmark.subtitle}
             </p>
           </div>
 
           <div
             className="inline-flex self-start rounded-lg border border-action-border bg-white p-0.5 shadow-btn"
             role="group"
-            aria-label="Benchmark dataset"
+            aria-label={t.benchmark.datasetAria}
           >
             {(
               [
@@ -242,8 +243,12 @@ const BenchmarkSection = memo(function BenchmarkSection() {
           {/* Left: Model leaderboard */}
           <div className="surface-card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-raised px-4 py-2.5">
-              <span className="font-mono text-xs text-secondary">{activeDataset.split_note}</span>
-              <span className="font-mono text-[11px] text-muted">{models.length} models</span>
+              <span className="font-mono text-xs text-secondary">
+                {datasetKey === "pubmed" ? t.benchmark.splitPubmed : t.benchmark.splitCsabstruct}
+              </span>
+              <span className="font-mono text-[11px] text-muted">
+                {t.benchmark.modelsCount(models.length)}
+              </span>
             </div>
 
             <div>
@@ -294,8 +299,8 @@ const BenchmarkSection = memo(function BenchmarkSection() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-canvas px-4 py-2.5 font-mono text-[11px] text-muted">
-              <span>Artifact: ml/artifacts/metrics.json</span>
-              <span>Smoke test: python ml/train_benchmark.py --mode smoke</span>
+              <span>{t.benchmark.artifact} ml/artifacts/metrics.json</span>
+              <span>{t.benchmark.smokeTest} python ml/train_benchmark.py --mode smoke</span>
             </div>
           </div>
 
@@ -320,7 +325,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                         : "text-pine-ink hover:bg-pine-soft/60"
                     }`}
                   >
-                    Per-class F1
+                    {t.benchmark.perClassTab}
                   </button>
                   <button
                     type="button"
@@ -332,7 +337,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                         : "text-pine-ink hover:bg-pine-soft/60"
                     }`}
                   >
-                    Confusion matrix
+                    {t.benchmark.confusionTab}
                   </button>
                 </div>
               </div>
@@ -344,11 +349,11 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                       <table className="w-full border-collapse text-left text-xs">
                         <thead>
                           <tr className="border-b border-hairline font-mono text-[11px] text-secondary">
-                            <th className="pb-2 font-medium">Role</th>
-                            <th className="pb-2 text-right font-medium">Precision</th>
-                            <th className="pb-2 text-right font-medium">Recall</th>
-                            <th className="pb-2 text-right font-medium">F1</th>
-                            <th className="pb-2 text-right font-medium">Support</th>
+                            <th className="pb-2 font-medium">{t.benchmark.colRole}</th>
+                            <th className="pb-2 text-right font-medium">{t.benchmark.colPrecision}</th>
+                            <th className="pb-2 text-right font-medium">{t.benchmark.colRecall}</th>
+                            <th className="pb-2 text-right font-medium">{t.benchmark.colF1}</th>
+                            <th className="pb-2 text-right font-medium">{t.benchmark.colSupport}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-hairline">
@@ -357,7 +362,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                             if (!row) return null;
                             return (
                               <tr key={role.key}>
-                                <td className="py-2.5 font-medium text-ink">{role.short}</td>
+                                <td className="py-2.5 font-medium text-ink">{roleShort(role.key)}</td>
                                 <td className="tabular py-2.5 text-right font-mono text-secondary">
                                   {(row.precision * 100).toFixed(1)}%
                                 </td>
@@ -374,7 +379,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                                   </span>
                                 </td>
                                 <td className="tabular py-2.5 text-right font-mono text-muted">
-                                  {row.support.toLocaleString("en-US")}
+                                  {row.support.toLocaleString(lang === "id" ? "id-ID" : "en-US")}
                                 </td>
                               </tr>
                             );
@@ -384,12 +389,11 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                     </div>
                   ) : (
                     <p className="py-6 text-center text-xs text-muted">
-                      Per-class metrics load automatically from the backend API.
+                      {t.benchmark.loadingFallback}
                     </p>
                   )}
                   <p className="mt-3 border-t border-hairline pt-2.5 text-xs text-secondary">
-                    Note: OBJECTIVE has lower recall than METHODS/RESULTS across all architectures
-                    because objective statements often overlap rhetorically with Background.
+                    {t.benchmark.note}
                   </p>
                 </div>
               ) : (
@@ -397,7 +401,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                   {selectedModel.confusion_image ? (
                     <img
                       src={selectedModel.confusion_image}
-                      alt={`Confusion matrix for ${selectedModel.name} on ${activeDataset.label}`}
+                      alt={t.benchmark.confusionAlt(selectedModel.name, activeDataset.label)}
                       width={640}
                       height={520}
                       loading="lazy"
@@ -405,7 +409,7 @@ const BenchmarkSection = memo(function BenchmarkSection() {
                     />
                   ) : (
                     <div className="rounded-lg border border-dashed border-hairline-strong bg-canvas p-8 text-center text-xs text-muted">
-                      Confusion matrix image available in <code className="font-mono">ml/artifacts/</code>.
+                      {t.benchmark.confusionFallback} <code className="font-mono">ml/artifacts/</code>.
                     </div>
                   )}
                 </div>

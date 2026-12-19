@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Eye, EyeOff, LogOut } from "lucide-react";
 import BrandMark from "../components/BrandMark";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import {
   ApiError,
   authLogin,
@@ -12,6 +13,7 @@ import {
   setUserToken,
   type UserAccount,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 
 function safeRedirectPath(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/account";
@@ -26,6 +28,7 @@ function initialsFor(name: string): string {
 }
 
 export default function Login() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialMode = searchParams.get("mode") === "register" ? "register" : "login";
@@ -45,14 +48,11 @@ export default function Login() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title =
-      mode === "register"
-        ? "Create Account — SaringRiset AI"
-        : "Sign In — SaringRiset AI";
+    document.title = mode === "register" ? t.login.titleRegister : t.login.titleLogin;
     return () => {
       document.title = prev;
     };
-  }, [mode]);
+  }, [mode, t.login.titleLogin, t.login.titleRegister]);
 
   useEffect(() => {
     setMode(searchParams.get("mode") === "register" ? "register" : "login");
@@ -94,7 +94,7 @@ export default function Login() {
       setUserToken(response.token);
       navigate(redirectTo, { replace: true });
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Authentication failed. Please try again.");
+      setError(caught instanceof ApiError ? caught.message : t.login.errAuthFailed);
     } finally {
       setLoading(false);
     }
@@ -106,8 +106,12 @@ export default function Login() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-10 text-ink">
-      <Link to="/" className="mb-6" aria-label="SaringRiset AI home">
+    <main className="relative flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-10 text-ink">
+      <div className="absolute right-4 top-4 sm:right-6 sm:top-5">
+        <LanguageSwitcher variant="navbar" />
+      </div>
+
+      <Link to="/" className="mb-6" aria-label={t.login.homeAria}>
         <BrandMark />
       </Link>
 
@@ -135,12 +139,11 @@ export default function Login() {
               </div>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-secondary">
-              You are already signed in to this research account. Open your profile to manage
-              saved matrices and workbench defaults.
+              {t.login.alreadySignedInBody}
             </p>
             <div className="mt-6 space-y-2.5">
               <Link to="/account" className="btn-primary btn-hero w-full">
-                Open Account
+                {t.login.openAccount}
                 <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
               </Link>
               <button
@@ -149,7 +152,7 @@ export default function Login() {
                 className="btn-secondary w-full"
               >
                 <LogOut size={15} strokeWidth={1.6} aria-hidden="true" />
-                Sign out to switch account
+                {t.login.signOutSwitch}
               </button>
             </div>
           </div>
@@ -167,9 +170,9 @@ export default function Login() {
                   aria-hidden="true"
                 />
                 <div>
-                  <p className="font-medium text-ink">Sign in required</p>
+                  <p className="font-medium text-ink">{t.login.authRequiredTitle}</p>
                   <p className="mt-0.5 text-secondary">
-                    You must sign in first to access your account and profile.
+                    {t.login.authRequiredBody}
                   </p>
                 </div>
               </div>
@@ -180,7 +183,7 @@ export default function Login() {
                 role="status"
                 className="mb-4 rounded-xl border border-hairline bg-surface px-4 py-3 text-xs text-secondary"
               >
-                You have been signed out. Sign in again to access your account.
+                {t.login.signedOutNotice}
               </p>
             )}
 
@@ -189,7 +192,7 @@ export default function Login() {
                 role="status"
                 className="mb-4 rounded-xl border border-hairline bg-surface px-4 py-3 text-xs text-secondary"
               >
-                Your account and saved matrices have been permanently deleted.
+                {t.login.accountDeletedNotice}
               </p>
             )}
 
@@ -197,12 +200,12 @@ export default function Login() {
               <div
                 className="mb-6 grid grid-cols-2 rounded-lg border border-action-border bg-white p-0.5 shadow-btn"
                 role="tablist"
-                aria-label="Authentication mode"
+                aria-label={t.login.modeAria}
               >
                 {(
                   [
-                    ["login", "Sign in"],
-                    ["register", "Create account"],
+                    ["login", t.login.tabLogin],
+                    ["register", t.login.tabRegister],
                   ] as const
                 ).map(([tab, label]) => (
                   <button
@@ -226,18 +229,16 @@ export default function Login() {
               </div>
 
               <h1 className="font-display text-3xl font-normal tracking-[-0.02em] text-ink">
-                {mode === "login" ? "Sign in to SaringRiset" : "Create research account"}
+                {mode === "login" ? t.login.headingLogin : t.login.headingRegister}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-secondary">
-                {mode === "login"
-                  ? "Access saved Literature Matrices across browsers and devices"
-                  : "Save your extracted matrices and workbench preferences"}
+                {mode === "login" ? t.login.subtitleLogin : t.login.subtitleRegister}
               </p>
 
               <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                 <div>
                   <label htmlFor="login-identifier" className="field-label">
-                    Email or username
+                    {t.login.identifierLabel}
                   </label>
                   <input
                     id="login-identifier"
@@ -247,7 +248,7 @@ export default function Login() {
                     maxLength={120}
                     autoComplete="username"
                     autoFocus
-                    placeholder="name@university.edu or username"
+                    placeholder={t.login.identifierPlaceholder}
                     value={identifier}
                     onChange={(event) => setIdentifier(event.target.value)}
                     className="input-field"
@@ -258,14 +259,14 @@ export default function Login() {
                 {mode === "register" && (
                   <div>
                     <label htmlFor="login-display-name" className="field-label">
-                      Display name (optional)
+                      {t.login.displayNameLabel}
                     </label>
                     <input
                       id="login-display-name"
                       type="text"
                       maxLength={80}
                       autoComplete="name"
-                      placeholder="Rina Pratama"
+                      placeholder={t.login.displayNamePlaceholder}
                       value={displayName}
                       onChange={(event) => setDisplayName(event.target.value)}
                       className="input-field"
@@ -276,7 +277,7 @@ export default function Login() {
 
                 <div>
                   <label htmlFor="login-password" className="field-label">
-                    {mode === "register" ? "Password (min. 8 characters)" : "Password"}
+                    {mode === "register" ? t.login.passwordLabelRegister : t.login.passwordLabelLogin}
                   </label>
                   <div className="relative">
                     <input
@@ -295,7 +296,7 @@ export default function Login() {
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
                       className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink"
-                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? t.login.hidePassword : t.login.showPassword}
                     >
                       {showPassword ? (
                         <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -327,11 +328,11 @@ export default function Login() {
                         className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white"
                         aria-hidden="true"
                       />
-                      {mode === "register" ? "Creating account…" : "Signing in…"}
+                      {mode === "register" ? t.login.submittingRegister : t.login.submittingLogin}
                     </>
                   ) : (
                     <>
-                      {mode === "register" ? "Create account" : "Sign in"}
+                      {mode === "register" ? t.login.submitRegister : t.login.submitLogin}
                       <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
                     </>
                   )}
@@ -344,7 +345,7 @@ export default function Login() {
                 to="/"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-pine-ink hover:text-pine-hover hover:underline"
               >
-                Continue without an account
+                {t.login.continueGuest}
                 <ArrowRight size={13} strokeWidth={1.75} aria-hidden="true" />
               </Link>
             </div>
@@ -353,7 +354,7 @@ export default function Login() {
       </div>
 
       <p className="mt-8 text-center font-mono text-xs text-muted">
-        Password hashed locally with scrypt · Delete account anytime (UU PDP No. 27/2022)
+        {t.login.footerNote}
       </p>
     </main>
   );

@@ -9,6 +9,7 @@ import {
   type CreditsResponse,
   type Pack,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 import { useModalFocusTrap } from "./useModalFocusTrap";
 
 interface Props {
@@ -32,6 +33,7 @@ function formatAccessCodeInput(raw: string): string {
 }
 
 export default function PaywallModal({ open, onClose, balance, pack, onRedeemed }: Props) {
+  const { t } = useLanguage();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -65,17 +67,14 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
       if (caught instanceof ApiError) {
         setError(caught.message);
       } else {
-        setError("Failed to redeem access code. Please try again.");
+        setError(t.paywall.errRedeem);
       }
     } finally {
       setLoading(false);
     }
   }
 
-  const waMessage =
-    `Hello SaringRiset AI Admin, I have completed the QRIS payment of ` +
-    `${formatIDR(pack.price_idr)} for the ${pack.credits} PDF Pack. ` +
-    `Please send my access code.`;
+  const waMessage = t.paywall.waMessage(formatIDR(pack.price_idr), pack.credits);
 
   return (
     <div
@@ -97,11 +96,11 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-5 py-4 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 id="paywall-title" className="font-display text-xl font-medium text-ink sm:text-2xl">
-              {pack.credits} PDF Pack · {formatIDR(pack.price_idr)}
+              {t.paywall.title(pack.credits, formatIDR(pack.price_idr))}
             </h2>
             {balance ? (
               <span className="rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono text-xs text-secondary tabular">
-                {balance.total_remaining} PDF left
+                {t.paywall.leftBadge(balance.total_remaining)}
               </span>
             ) : null}
           </div>
@@ -109,7 +108,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
             type="button"
             onClick={onClose}
             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 ease-archival hover:bg-raised hover:text-ink"
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             <X size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -121,13 +120,13 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
               <CheckCircle2 size={24} strokeWidth={1.75} aria-hidden="true" />
             </div>
             <h3 className="mt-4 font-display text-2xl font-medium text-ink">
-              +{pack.credits} PDFs Activated
+              {t.paywall.activatedTitle(pack.credits)}
             </h3>
             <p className="mt-1.5 text-sm text-secondary">
-              Total quota: <strong className="font-mono font-medium text-ink tabular">{success.balance.total_remaining} PDF</strong>
+              {t.paywall.totalQuota} <strong className="font-mono font-medium text-ink tabular">{success.balance.total_remaining} PDF</strong>
             </p>
             <button type="button" onClick={onClose} className="btn-primary mt-6 w-full sm:w-auto">
-              Continue Analysis
+              {t.paywall.continueBtn}
             </button>
           </div>
         ) : (
@@ -137,7 +136,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 {qrFailed ? (
                   <div className="flex aspect-square flex-col items-center justify-center rounded-lg border border-dashed border-hairline-strong bg-raised/50 p-4 text-center">
                     <span className="font-display text-2xl font-medium text-ink">QRIS</span>
-                    <p className="mt-2 text-xs text-secondary">Contact admin on WhatsApp</p>
+                    <p className="mt-2 text-xs text-secondary">{t.paywall.qrisFallback}</p>
                   </div>
                 ) : (
                   <img
@@ -162,14 +161,10 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
 
             <div className="p-5 sm:p-6">
               <ol className="flex items-center justify-between gap-2 border-b border-hairline pb-4 text-xs font-medium text-ink">
-                {[
-                  ["1", "Scan QRIS"],
-                  ["2", "Send receipt"],
-                  ["3", "Redeem Code"],
-                ].map(([num, label]) => (
-                  <li key={num} className="flex items-center gap-1.5">
+                {t.paywall.steps.map((label, index) => (
+                  <li key={label} className="flex items-center gap-1.5">
                     <span className="tabular flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-pine font-mono text-[11px] font-medium text-surface">
-                      {num}
+                      {index + 1}
                     </span>
                     <span>{label}</span>
                   </li>
@@ -183,16 +178,16 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                 className="btn-secondary mt-4 w-full border-pine/30 text-pine hover:bg-pine-soft"
               >
                 <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />
-                Confirm via WhatsApp
+                {t.paywall.waBtn}
               </a>
 
               <form onSubmit={submit} className="mt-5 space-y-3 border-t border-hairline pt-4">
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <label htmlFor="access-code" className="field-label mb-0">
-                      Access Code
+                      {t.paywall.codeLabel}
                     </label>
-                    <span className="font-mono text-[11px] text-muted">Single-use · no expiry</span>
+                    <span className="font-mono text-[11px] text-muted">{t.paywall.codeHint}</span>
                   </div>
                   <input
                     id="access-code"
@@ -218,7 +213,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
                   className="btn-primary w-full"
                   disabled={loading || code.replace(/-/g, "").length < 6}
                 >
-                  {loading ? "Validating…" : `Redeem +${pack.credits} PDF`}
+                  {loading ? t.paywall.validating : t.paywall.redeemBtn(pack.credits)}
                 </button>
               </form>
             </div>
@@ -227,7 +222,7 @@ export default function PaywallModal({ open, onClose, balance, pack, onRedeemed 
 
         <div className="border-t border-hairline bg-canvas px-5 py-2.5 text-center">
           <p className="font-mono text-[11px] text-muted">
-            Manual QRIS verification via WhatsApp · UU PDP No. 27/2022
+            {t.paywall.footerNote}
           </p>
         </div>
       </div>

@@ -18,6 +18,7 @@ import BenchmarkSection from "../components/BenchmarkSection";
 import BrandMark from "../components/BrandMark";
 import HeroMatrixPreview from "../components/HeroMatrixPreview";
 import HistoryDrawer from "../components/HistoryDrawer";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import MatrixTable from "../components/MatrixTable";
 import PaywallModal from "../components/PaywallModal";
 import PipelineDiagram from "../components/PipelineDiagram";
@@ -44,6 +45,7 @@ import {
   type PublicConfig,
   type UserAccount,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 import { getPreferredModel } from "../lib/preferences";
 
 const FALLBACK_PACK: Pack = {
@@ -129,43 +131,14 @@ const FALLBACK_MODELS: ModelOption[] = [
   },
 ];
 
-const HERO_LEDGER = [
-  {
-    figure: "93.25%",
-    label: "PubMed 20k RCT",
-    detail: "SciBERT document-level test accuracy; 2 ms LinearSVM API fallback",
-  },
-  {
-    figure: "84.80%",
-    label: "CSAbstruct SOTA+",
-    detail: "7-backbone calibrated ensemble (+1.7 pts above Cohan-2019 SOTA)",
-  },
-  {
-    figure: "100%",
-    label: "Verbatim [p. X] gate",
-    detail: "Substring check verifies every quote exists on its cited PDF page",
-  },
-  {
-    figure: "0 LLM",
-    label: "UU PDP No. 27/2022",
-    detail: "RAM-only PDF parse, zero external LLM calls, 1-click data purge",
-  },
-] as const;
-
-function preloadAdmin() {
-  void import("./Admin");
-}
-
-function preloadManual() {
-  void import("./Manual");
-}
-
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export default function Home() {
+  const { t, pageTag } = useLanguage();
+  const h = t.home;
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [config, setConfig] = useState<PublicConfig>(DEFAULT_CONFIG);
@@ -216,6 +189,10 @@ export default function Home() {
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(""), 3200);
   }, []);
+
+  useEffect(() => {
+    document.title = h.documentTitle;
+  }, [h.documentTitle]);
 
   useEffect(() => {
     return () => {
@@ -307,9 +284,7 @@ export default function Home() {
   function addFiles(incoming: FileList | File[]) {
     if (isQuotaExhausted) {
       setFileError(
-        isPaywallMode
-          ? "Upload quota exhausted (0 PDFs remaining). Top up credits to upload new PDFs."
-          : "Free plan quota exhausted (0 PDFs remaining).",
+        isPaywallMode ? h.errQuotaExhaustedPaywall : h.errQuotaExhausted,
       );
       return;
     }
@@ -322,7 +297,7 @@ export default function Home() {
     for (const file of candidates) {
       const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
       if (!isPdf) {
-        rejected.push(`${file.name} is not a PDF`);
+        rejected.push(h.errNotPdf(file.name));
         continue;
       }
       if (file.size > config.max_pdf_mb * 1024 * 1024) {
@@ -349,13 +324,13 @@ export default function Home() {
     let staged = merged;
     if (merged.length > hardStagingCap) {
       staged = merged.slice(0, hardStagingCap);
-      rejected.push(`Showing first ${hardStagingCap} of ${merged.length} selected PDFs`);
+      rejected.push(h.errStagingCap(hardStagingCap, merged.length));
     }
 
     if (rejected.length) {
       setFileError(rejected.slice(0, 3).join("; "));
     } else if (tooLarge) {
-      setFileError(`Max ${config.max_pdf_mb} MB per PDF.`);
+      setFileError(h.errMaxSize(config.max_pdf_mb));
     } else {
       setFileError("");
     }
@@ -378,9 +353,7 @@ export default function Home() {
     setDragActive(false);
     if (isQuotaExhausted) {
       setFileError(
-        isPaywallMode
-          ? "Upload quota exhausted (0 PDFs remaining). Top up credits to upload new PDFs."
-          : "Free plan quota exhausted (0 PDFs remaining).",
+        isPaywallMode ? h.errQuotaExhaustedPaywall : h.errQuotaExhausted,
       );
       return;
     }
@@ -396,14 +369,12 @@ export default function Home() {
     event.preventDefault();
     setError("");
     if (!files.length) {
-      setError("Select at least 1 PDF.");
+      setError(h.errNeedFile);
       return;
     }
     if (isQuotaExhausted) {
       setError(
-        isPaywallMode
-          ? "Quota exhausted (0 PDFs remaining). Top up credits to continue."
-          : "Free plan quota exhausted (0 PDFs remaining).",
+        isPaywallMode ? h.errQuotaExhaustedPaywall : h.errQuotaExhausted,
       );
       if (config.paywall_enabled) setPaywallOpen(true);
       return;
@@ -411,13 +382,13 @@ export default function Home() {
     if (isOverQuota) {
       setError(
         isOverCreditQuota
-          ? `Selected ${files.length} PDFs, exceeding your remaining quota (${quotaRemaining} PDFs). Remove ${overflowCount} PDF${overflowCount === 1 ? "" : "s"}${isPaywallMode ? " or top up credits" : ""}.`
-          : `Selected ${files.length} PDFs, exceeding the batch limit (${effectiveQuota} PDFs). Remove ${overflowCount} PDF${overflowCount === 1 ? "" : "s"} to continue.`,
+          ? h.errOverCreditQuota(files.length, quotaRemaining, overflowCount, isPaywallMode)
+          : h.errOverBatchQuota(files.length, effectiveQuota, overflowCount),
       );
       return;
     }
     if (!consent) {
-      setError("Please check UU PDP consent first.");
+      setError(h.errNeedConsent);
       return;
     }
     setLoading(true);
@@ -427,20 +398,20 @@ export default function Home() {
       setBalance(response.balance);
       setFiles([]);
       if (response.paywall && config.paywall_enabled) {
-        setError("Quota exhausted; some PDFs were not processed.");
+        setError(h.errPartialQuota);
       }
-      showToast(`Matrix ready (${response.processed} PDF)`);
+      showToast(h.toastMatrixReady(response.processed));
     } catch (caught) {
       if (caught instanceof ApiError) {
         if (caught.status === 402 && config.paywall_enabled) {
           setPaywallOpen(true);
-          setError("PDF quota exhausted. Redeem an access code to continue.");
+          setError(h.errPaywall402);
           void refreshBackendState();
         } else {
           setError(caught.message);
         }
       } else {
-        setError("Request failed. Please try again.");
+        setError(h.errRequestFailed);
       }
     } finally {
       setLoading(false);
@@ -456,14 +427,14 @@ export default function Home() {
         const response = await analyzeSample(lang, selectedModel);
         setResult(response);
         setBalance(response.balance);
-        showToast(`Sample extracted (${response.processed} PDF · ${selectedModel})`);
+        showToast(h.toastSampleReady(response.processed, selectedModel));
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Sample extraction failed.");
+        setError(caught instanceof ApiError ? caught.message : h.errSampleFailed);
       } finally {
         setSampleLoading(null);
       }
     },
-    [loading, sampleLoading, selectedModel, showToast],
+    [loading, sampleLoading, selectedModel, showToast, h],
   );
 
   const handleExport = useCallback(
@@ -473,22 +444,22 @@ export default function Home() {
       setError("");
       try {
         await exportMatrix(format, result.papers, result.job_id);
-        showToast(`Downloaded .${format}`);
+        showToast(h.toastDownloaded(format));
       } catch (caught) {
-        setError(caught instanceof ApiError ? caught.message : "Export failed.");
+        setError(caught instanceof ApiError ? caught.message : h.errExportFailed);
       } finally {
         setExporting(null);
       }
     },
-    [result, showToast],
+    [result, showToast, h],
   );
 
   const onRedeemed = useCallback(
     (response: CreditsResponse) => {
       setBalance(response.balance);
-      showToast(`${response.balance.total_remaining} PDF available`);
+      showToast(h.toastCreditsAvailable(response.balance.total_remaining));
     },
-    [showToast],
+    [showToast, h],
   );
 
   const onDeleted = useCallback(() => {
@@ -496,8 +467,8 @@ export default function Home() {
     setFiles([]);
     setError("");
     void refreshBackendState();
-    showToast("Session data deleted");
-  }, [refreshBackendState, showToast]);
+    showToast(h.toastSessionDeleted);
+  }, [refreshBackendState, showToast, h]);
 
   const isPaywallMode = config.paywall_enabled;
   const freeLimit = balance?.free_limit ?? config.free_pdf_limit;
@@ -528,7 +499,7 @@ export default function Home() {
         href="#upload"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-pine focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-surface focus:shadow-modal"
       >
-        Skip to upload workbench
+        {t.common.skipToUpload}
       </a>
 
       {/* Quiet archival header */}
@@ -538,55 +509,55 @@ export default function Home() {
             <BrandMark />
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm text-secondary md:flex" aria-label="Main navigation">
+          <nav className="hidden items-center gap-5 whitespace-nowrap text-sm text-secondary lg:flex xl:gap-6" aria-label={t.nav.mainAria}>
             <a href="#upload" className="transition-colors duration-150 ease-archival hover:text-ink">
-              Upload
+              {t.nav.upload}
             </a>
             <a href="#benchmark" className="transition-colors duration-150 ease-archival hover:text-ink">
-              Benchmark
+              {t.nav.benchmark}
             </a>
             <Link
               to="/manual"
-              onMouseEnter={preloadManual}
-              onFocus={preloadManual}
+              onMouseEnter={() => { void import("./Manual"); }}
+              onFocus={() => { void import("./Manual"); }}
               className="transition-colors duration-150 ease-archival hover:text-ink"
             >
-              Manual
+              {t.nav.manual}
             </Link>
             <button
               type="button"
               onClick={openPrivacy}
               className="cursor-pointer transition-colors duration-150 ease-archival hover:text-ink"
             >
-              Privacy
+              {t.nav.privacy}
             </button>
             <Link
               to="/admin"
-              onMouseEnter={preloadAdmin}
-              onFocus={preloadAdmin}
+              onMouseEnter={() => { void import("./Admin"); }}
+              onFocus={() => { void import("./Admin"); }}
               className="transition-colors duration-150 ease-archival hover:text-ink"
             >
-              Admin
+              {t.nav.admin}
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {config.paywall_enabled && (
               <button
                 type="button"
                 onClick={openPaywall}
                 className="tabular inline-flex h-9 min-w-[88px] shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-surface px-3 font-mono text-xs text-ink transition-[border-color,background-color,transform] duration-150 ease-archival hover:border-hairline-strong hover:bg-raised active:scale-[0.97] sm:min-w-[112px]"
-                title="PDF quota · click to top up"
+                title={t.nav.quotaBadgeTitle}
               >
                 <span
                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${remaining === 0 ? "bg-caution" : "bg-positive"}`}
                   aria-hidden="true"
                 />
                 {remaining === undefined ? (
-                  <span className="inline-block h-3 w-10 rounded bg-raised" aria-label="Loading quota" />
+                  <span className="inline-block h-3 w-10 rounded bg-raised" aria-label={t.nav.loadingQuota} />
                 ) : (
                   <span>
-                    {remaining} PDF<span className="hidden sm:inline"> left</span>
+                    {remaining} PDF<span className="hidden sm:inline"> {t.nav.quotaLeft}</span>
                   </span>
                 )}
                 {balance && balance.paid_credits > 0 ? (
@@ -595,29 +566,31 @@ export default function Home() {
               </button>
             )}
 
+            <LanguageSwitcher variant="navbar" withDivider />
+
             <button
               type="button"
               onClick={openHistory}
-              className="btn-secondary btn-nav hidden sm:inline-flex"
-              title="Open saved Literature Matrices"
+              className="btn-secondary btn-nav hidden whitespace-nowrap sm:inline-flex"
+              title={t.nav.myMatricesTitle}
             >
               <FolderClock size={14} strokeWidth={1.6} aria-hidden="true" />
-              <span>My Matrices</span>
+              <span>{t.nav.myMatrices}</span>
             </button>
 
             {user ? (
               <Link
                 to="/account"
-                className="btn-secondary btn-nav hidden md:inline-flex"
-                title="Open your researcher account"
+                className="btn-secondary btn-nav hidden whitespace-nowrap lg:inline-flex"
+                title={t.nav.accountTitle}
               >
                 <User size={14} strokeWidth={1.6} aria-hidden="true" />
                 <span className="max-w-[116px] truncate">{user.display_name}</span>
               </Link>
             ) : (
-              <Link to="/login" className="btn-secondary btn-nav hidden md:inline-flex">
+              <Link to="/login" className="btn-secondary btn-nav hidden whitespace-nowrap lg:inline-flex">
                 <User size={14} strokeWidth={1.6} aria-hidden="true" />
-                Sign in
+                {t.nav.signIn}
               </Link>
             )}
 
@@ -626,8 +599,8 @@ export default function Home() {
               onClick={() => setMobileMenuOpen((open) => !open)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav"
-              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-surface text-ink md:hidden"
+              aria-label={mobileMenuOpen ? t.nav.closeMenu : t.nav.openMenu}
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-surface text-ink lg:hidden"
             >
               {mobileMenuOpen ? (
                 <X size={18} strokeWidth={1.5} aria-hidden="true" />
@@ -641,8 +614,8 @@ export default function Home() {
         {mobileMenuOpen && (
           <nav
             id="mobile-nav"
-            aria-label="Mobile navigation"
-            className="border-t border-hairline bg-surface px-4 pb-4 pt-2 md:hidden"
+            aria-label={t.nav.mobileAria}
+            className="border-t border-hairline bg-surface px-4 pb-4 pt-2 lg:hidden"
           >
             <div className="grid gap-1 text-sm">
               <a
@@ -650,21 +623,21 @@ export default function Home() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Upload PDF
+                {t.nav.uploadPdf}
               </a>
               <a
                 href="#benchmark"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Benchmark
+                {t.nav.benchmark}
               </a>
               <Link
                 to="/manual"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Instruction Manual
+                {t.nav.manualFull}
               </Link>
               <button
                 type="button"
@@ -674,7 +647,7 @@ export default function Home() {
                 }}
                 className="flex min-h-[44px] cursor-pointer items-center rounded-lg px-3 text-left font-medium text-ink hover:bg-raised"
               >
-                {user ? `My Matrices (${user.display_name})` : "My Matrices"}
+                {user ? `${t.nav.myMatrices} (${user.display_name})` : t.nav.myMatrices}
               </button>
               {user ? (
                 <Link
@@ -682,7 +655,7 @@ export default function Home() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-pine-ink hover:bg-raised"
                 >
-                  Account ({user.display_name})
+                  {t.nav.accountLabel} ({user.display_name})
                 </Link>
               ) : (
                 <Link
@@ -690,7 +663,7 @@ export default function Home() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-pine-ink hover:bg-raised"
                 >
-                  Sign in / Create account
+                  {t.nav.signInOrCreate}
                 </Link>
               )}
               <button
@@ -701,14 +674,14 @@ export default function Home() {
                 }}
                 className="flex min-h-[44px] cursor-pointer items-center rounded-lg px-3 text-left font-medium text-ink hover:bg-raised"
               >
-                Privacy &amp; Delete Data
+                {t.nav.privacyAndDelete}
               </button>
               <Link
                 to="/admin"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Admin
+                {t.nav.admin}
               </Link>
             </div>
           </nav>
@@ -718,13 +691,13 @@ export default function Home() {
       {backendIssue && (
         <div className="border-b border-caution/20 bg-caution-soft">
           <div className="container-page flex flex-wrap items-center justify-center gap-3 py-2 text-xs font-medium text-caution">
-            <span>API offline.</span>
+            <span>{h.apiOffline}</span>
             <button
               type="button"
               onClick={() => void refreshBackendState()}
               className="rounded-md border border-caution/30 bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:bg-raised"
             >
-              Retry
+              {t.common.retry}
             </button>
           </div>
         </div>
@@ -755,18 +728,17 @@ export default function Home() {
 
               <div className="relative z-10 max-w-2xl animate-fade-up lg:py-2">
                 <h1 className="font-display text-[40px] font-normal leading-[1.04] tracking-[-0.025em] text-ink sm:text-[54px] lg:text-[62px]">
-                  Ten journal PDFs, one verbatim Literature Matrix
+                  {h.heroTitle}
                 </h1>
                 <p className="mt-5 max-w-[36rem] text-base leading-[1.6] text-secondary sm:text-lg">
-                  Reviewing dozens of papers for undergraduate theses, grant proposals, or literature
-                  review chapters triggers information overload — while generative AI risks
-                  fabricated citations. SaringRiset AI extracts exact source sentences with{" "}
-                  <span className="folio-tag">[p. X]</span> anchors and calibrated probabilities.
+                  {h.heroBodyBefore}{" "}
+                  <span className="folio-tag">{pageTag(1).replace("1", "X")}</span>{" "}
+                  {h.heroBodyAfter}
                 </p>
 
                 <div className="mt-7 flex flex-wrap items-center gap-3">
                   <a href="#upload" className="btn-primary btn-hero">
-                    Upload PDF
+                    {h.heroPrimaryCta}
                     <ArrowDown size={15} strokeWidth={1.75} aria-hidden="true" />
                   </a>
                   <button
@@ -782,12 +754,12 @@ export default function Home() {
                           className="h-4 w-4 animate-spin rounded-full border-2 border-pine/30 border-t-pine"
                           aria-hidden="true"
                         />
-                        Extracting sample…
+                        {h.heroSampleLoading}
                       </>
                     ) : (
                       <>
                         <Play size={14} strokeWidth={1.75} className="text-pine" aria-hidden="true" />
-                        Try Sample PDF (EN + ID)
+                        {h.heroSecondaryCta}
                       </>
                     )}
                   </button>
@@ -802,7 +774,7 @@ export default function Home() {
 
             {/* Quiet 4-column proof & ethical ledger */}
             <dl className="mt-8 grid grid-cols-2 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-              {HERO_LEDGER.map((item, idx) => (
+              {h.ledger.map((item, idx) => (
                 <div
                   key={item.label}
                   className={`p-4 sm:p-5 ${
@@ -831,15 +803,14 @@ export default function Home() {
             <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
               <div>
                 <h2 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink sm:text-3xl">
-                  Upload Workbench
+                  {h.workbenchTitle}
                 </h2>
                 <p className="mt-1 text-sm text-secondary">
-                  Select an ML classifier, upload 1–{config.max_batch_files} academic PDFs, or test
-                  with bundled EN &amp; ID samples.
+                  {h.workbenchSubtitle(config.max_batch_files)}
                 </p>
               </div>
               <span className="font-mono text-xs text-muted">
-                EN (IEEE/PubMed) · ID (SINTA/Garuda)
+                {h.workbenchMeta}
               </span>
             </div>
 
@@ -852,7 +823,7 @@ export default function Home() {
                     className="inline-flex items-center gap-2 text-xs font-medium text-ink"
                   >
                     <Cpu size={14} strokeWidth={1.6} className="text-pine" aria-hidden="true" />
-                    Classification model (LO 5)
+                    {h.modelSelectorLabel}
                   </label>
                   <select
                     id="model-selector"
@@ -871,7 +842,10 @@ export default function Home() {
                 </div>
                 {activeModelMeta && (
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2 text-[11px] text-secondary">
-                    <span>{activeModelMeta.description}</span>
+                    <span>
+                      {(h.modelDescriptions as Record<string, string>)[activeModelMeta.id] ??
+                        activeModelMeta.description}
+                    </span>
                     <span className="font-mono text-muted">{activeModelMeta.algorithm}</span>
                   </div>
                 )}
@@ -899,10 +873,9 @@ export default function Home() {
                       }`}
                       aria-hidden="true"
                     />
-                    <span className="text-xs font-medium text-ink">Matrix generation quota</span>
+                    <span className="text-xs font-medium text-ink">{h.quotaTitle}</span>
                     <span className="font-mono text-[11px] text-muted">
-                      Free plan {freeRemaining}/{freeLimit}
-                      {paidCredits > 0 ? ` · Pack +${paidCredits}` : ""} · Max {batchLimit}/batch
+                      {h.quotaMeta(freeRemaining, freeLimit, paidCredits, batchLimit)}
                     </span>
                   </div>
 
@@ -910,7 +883,7 @@ export default function Home() {
                     <span className="tabular font-mono text-xs font-medium">
                       {isOverQuota ? (
                         <span className="text-danger">
-                          {quotaRemaining} PDF left · +{overflowCount} over quota
+                          {h.quotaOverBadge(quotaRemaining, overflowCount)}
                         </span>
                       ) : (
                         <span
@@ -922,8 +895,7 @@ export default function Home() {
                                 : "text-ink"
                           }
                         >
-                          {quotaRemaining} / {totalCreditPool} PDF left
-                          {files.length > 0 ? ` · ${files.length} selected` : ""}
+                          {h.quotaLeftBadge(quotaRemaining, totalCreditPool, files.length)}
                         </span>
                       )}
                     </span>
@@ -938,7 +910,7 @@ export default function Home() {
                             : "btn-secondary btn-sm"
                         }
                       >
-                        Top up
+                        {h.topUp}
                       </button>
                     )}
                   </div>
@@ -947,7 +919,7 @@ export default function Home() {
                 <div
                   className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-raised"
                   role="progressbar"
-                  aria-label="Matrix generation quota usage"
+                  aria-label={h.quotaProgressAria}
                   aria-valuenow={Math.min(usedCredits + files.length, totalCreditPool)}
                   aria-valuemin={0}
                   aria-valuemax={totalCreditPool}
@@ -974,18 +946,18 @@ export default function Home() {
                   >
                     {isQuotaExhausted
                       ? isPaywallMode
-                        ? "Free quota reached (0 PDF generations remaining). Top up credits to continue."
-                        : "Free quota reached (0 PDF generations remaining)."
+                        ? h.quotaExhaustedPaywall
+                        : h.quotaExhausted
                       : isOverQuota
-                        ? `${files.length} PDFs selected — exceeds your remaining quota by ${overflowCount} PDF${overflowCount === 1 ? "" : "s"}.`
+                        ? h.quotaOverDetail(files.length, overflowCount)
                         : files.length > 0
-                          ? `${files.length} PDF${files.length === 1 ? "" : "s"} selected · ${remainingAfterSelection} PDF remaining after generation.`
-                          : `Upload any PDFs up to your remaining quota (${effectiveQuota} PDF${effectiveQuota === 1 ? "" : "s"} available).`}
+                          ? h.quotaSelectedDetail(files.length, remainingAfterSelection)
+                          : h.quotaAvailableDetail(effectiveQuota)}
                   </span>
                   <span className="tabular font-mono text-muted">
                     {files.length > 0
-                      ? `${files.length}/${effectiveQuota} selected`
-                      : `${usedCredits}/${totalCreditPool} generated`}
+                      ? h.quotaSelectedCounter(files.length, effectiveQuota)
+                      : h.quotaGeneratedCounter(usedCredits, totalCreditPool)}
                   </span>
                 </div>
               </div>
@@ -1014,7 +986,7 @@ export default function Home() {
                   disabled={busy || isQuotaExhausted}
                   onChange={onFileInput}
                   className="sr-only"
-                  aria-label="Select PDF files"
+                  aria-label={h.selectPdfAria}
                 />
                 <button
                   type="button"
@@ -1023,59 +995,53 @@ export default function Home() {
                   className="btn-hero btn-primary px-6"
                 >
                   <Upload size={17} strokeWidth={1.75} aria-hidden="true" />
-                  {files.length ? "Add More PDFs" : "Upload PDF"}
+                  {files.length ? h.addMorePdfBtn : h.uploadPdfBtn}
                 </button>
                 {isQuotaExhausted ? (
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 text-sm">
-                    <span className="font-medium text-danger">
-                      Free quota reached (0 PDFs remaining)
-                    </span>
+                    <span className="font-medium text-danger">{h.dropzoneExhausted}</span>
                     {isPaywallMode && (
                       <button type="button" onClick={openPaywall} className="btn-primary btn-sm">
-                        Top up credits
+                        {h.topUpCredits}
                       </button>
                     )}
                   </div>
                 ) : (
-                  <p className="mt-3 text-sm text-secondary">
-                    or drag and drop academic PDFs into this area
-                  </p>
+                  <p className="mt-3 text-sm text-secondary">{h.dropzoneHint}</p>
                 )}
                 <p className="mt-1.5 font-mono text-xs text-muted">
-                  Free plan: {freeLimit} PDF generations · ≤{config.max_pdf_mb} MB · Text PDF · Auto-deleted
+                  {h.dropzoneMeta(freeLimit, config.max_pdf_mb)}
                 </p>
               </div>
 
               {/* Bundled quick-sample runner */}
               <div className="mt-3 flex flex-col justify-between gap-2.5 rounded-xl border border-hairline bg-canvas px-4 py-3 sm:flex-row sm:items-center">
-                <span className="text-xs text-secondary">
-                  No PDF ready? Try bundled samples:
-                </span>
+                <span className="text-xs text-secondary">{h.sampleHint}</span>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleSample("both")}
-                    className="btn-secondary btn-sm"
+                    className="btn-secondary btn-sm whitespace-nowrap"
                     disabled={busy}
                   >
                     <Play size={13} strokeWidth={1.75} aria-hidden="true" />
-                    {sampleLoading === "both" ? "Loading…" : "Run EN + ID Sample"}
+                    {sampleLoading === "both" ? h.loadingEllipsis : h.runBothSample}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSample("id")}
-                    className="btn-secondary btn-sm font-mono"
+                    className="btn-secondary btn-sm whitespace-nowrap font-mono"
                     disabled={busy}
                   >
-                    {sampleLoading === "id" ? "…" : "Sample ID"}
+                    {sampleLoading === "id" ? "…" : h.sampleId}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleSample("en")}
-                    className="btn-secondary btn-sm font-mono"
+                    className="btn-secondary btn-sm whitespace-nowrap font-mono"
                     disabled={busy}
                   >
-                    {sampleLoading === "en" ? "…" : "Sample EN"}
+                    {sampleLoading === "en" ? "…" : h.sampleEn}
                   </button>
                 </div>
               </div>
@@ -1102,18 +1068,15 @@ export default function Home() {
                       aria-hidden="true"
                     />
                     <div>
-                      <p className="font-medium text-ink">
-                        Selection exceeds remaining quota (+{overflowCount} PDF
-                        {overflowCount === 1 ? "" : "s"})
-                      </p>
+                      <p className="font-medium text-ink">{h.overQuotaTitle(overflowCount)}</p>
                       <p className="mt-0.5 text-secondary">
                         {isQuotaExhausted
-                          ? `You have 0 PDFs remaining.${isPaywallMode ? " Top up credits or clear the file list." : " Clear the file list."}`
+                          ? h.overQuotaBodyExhausted(isPaywallMode)
                           : isOverCreditQuota && isOverBatchLimit
-                            ? `You selected ${files.length} PDFs, while your remaining quota is ${quotaRemaining} and the batch limit is ${batchLimit}. Remove ${overflowCount} PDF${overflowCount === 1 ? "" : "s"} or trim automatically.`
+                            ? h.overQuotaBodyBoth(files.length, quotaRemaining, batchLimit, overflowCount)
                             : isOverCreditQuota
-                              ? `You selected ${files.length} PDFs, but only ${quotaRemaining} PDF${quotaRemaining === 1 ? "" : "s"} remain in your quota. Remove ${overflowCount} PDF${overflowCount === 1 ? "" : "s"}${isPaywallMode ? ", trim automatically, or top up credits" : " or trim automatically"}.`
-                              : `You selected ${files.length} PDFs, while the per-batch upload limit is ${effectiveQuota}. Remove ${overflowCount} PDF${overflowCount === 1 ? "" : "s"} or trim automatically.`}
+                              ? h.overQuotaBodyCredit(files.length, quotaRemaining, overflowCount, isPaywallMode)
+                              : h.overQuotaBodyBatch(files.length, effectiveQuota, overflowCount)}
                       </p>
                     </div>
                   </div>
@@ -1123,14 +1086,14 @@ export default function Home() {
                         type="button"
                         onClick={trimToQuota}
                         disabled={busy}
-                        className="btn-secondary btn-sm"
+                        className="btn-secondary btn-sm whitespace-nowrap"
                       >
-                        Keep first {effectiveQuota} PDF{effectiveQuota === 1 ? "" : "s"}
+                        {h.trimToQuota(effectiveQuota)}
                       </button>
                     )}
                     {isPaywallMode && isOverCreditQuota && (
-                      <button type="button" onClick={openPaywall} className="btn-primary btn-sm">
-                        Top up {formatIDR(config.pack_price_idr)}
+                      <button type="button" onClick={openPaywall} className="btn-primary btn-sm whitespace-nowrap">
+                        {h.topUpPrice(formatIDR(config.pack_price_idr))}
                       </button>
                     )}
                   </div>
@@ -1157,13 +1120,13 @@ export default function Home() {
                         className="cursor-pointer text-xs font-medium text-danger underline underline-offset-2 hover:text-danger/80"
                         disabled={busy}
                       >
-                        Clear all
+                        {h.clearAll}
                       </button>
                     )}
                   </div>
                   <ul
                     className="divide-y divide-hairline rounded-lg border border-hairline bg-canvas"
-                    aria-label="Selected PDFs"
+                    aria-label={h.selectedPdfsAria}
                   >
                     {files.map((file, index) => {
                       const isExcessRow = index >= effectiveQuota;
@@ -1190,8 +1153,8 @@ export default function Home() {
                             </span>
                           </span>
                           {isExcessRow && (
-                            <span className="shrink-0 rounded bg-danger-soft px-2 py-0.5 font-mono text-[11px] font-medium text-danger">
-                              Exceeds quota
+                            <span className="shrink-0 whitespace-nowrap rounded bg-danger-soft px-2 py-0.5 font-mono text-[11px] font-medium text-danger">
+                              {h.exceedsQuota}
                             </span>
                           )}
                           <button
@@ -1199,7 +1162,7 @@ export default function Home() {
                             onClick={() => removeFile(index)}
                             disabled={busy}
                             className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted transition-colors duration-150 ease-archival hover:bg-danger-soft hover:text-danger"
-                            aria-label={`Remove ${file.name}`}
+                            aria-label={h.removeFileAria(file.name)}
                           >
                             <X size={15} strokeWidth={1.6} aria-hidden="true" />
                           </button>
@@ -1220,22 +1183,22 @@ export default function Home() {
                     className="h-4 w-4 shrink-0 cursor-pointer rounded border-hairline-strong accent-pine"
                   />
                   <span className="text-xs text-secondary">
-                    I agree to{" "}
+                    {h.consentPrefix}{" "}
                     <button
                       type="button"
                       onClick={openPrivacy}
                       className="cursor-pointer font-medium text-ink underline decoration-pine/40 underline-offset-2 hover:text-pine"
                     >
-                      UU PDP No. 27/2022
+                      {h.consentLaw}
                     </button>{" "}
-                    (local extractive processing)
+                    {h.consentSuffix}
                   </span>
                 </label>
 
                 <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
                   <button
                     type="submit"
-                    className="btn-primary btn-hero min-w-[184px] shrink-0"
+                    className="btn-primary btn-hero min-w-[184px] shrink-0 whitespace-nowrap"
                     disabled={busy || !files.length || !consent || isOverQuota || isQuotaExhausted}
                     aria-busy={loading}
                   >
@@ -1245,11 +1208,11 @@ export default function Home() {
                           className="h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white"
                           aria-hidden="true"
                         />
-                        Analyzing {files.length} PDF…
+                        {h.analyzingBtn(files.length)}
                       </>
                     ) : (
                       <>
-                        Generate Matrix
+                        {h.generateMatrix}
                         <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
                       </>
                     )}
@@ -1261,12 +1224,12 @@ export default function Home() {
                       }`}
                     >
                       {isQuotaExhausted
-                        ? "Quota exhausted (0 PDFs remaining)"
+                        ? h.helperExhausted
                         : !files.length
-                          ? "Upload at least 1 PDF"
+                          ? h.helperNeedFile
                           : isOverQuota
-                            ? `Exceeds quota (remove ${overflowCount} PDF${overflowCount === 1 ? "" : "s"})`
-                            : "Check UU PDP consent"}
+                            ? h.helperOverQuota(overflowCount)
+                            : h.helperNeedConsent}
                     </span>
                   )}
                 </div>
@@ -1278,11 +1241,12 @@ export default function Home() {
                   className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/25 bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
                 >
                   <span>{error}</span>
-                  {config.paywall_enabled && error.toLowerCase().includes("quota") && (
-                    <button type="button" onClick={openPaywall} className="btn-primary btn-sm">
-                      Top up
-                    </button>
-                  )}
+                  {config.paywall_enabled &&
+                    (error.toLowerCase().includes("quota") || error.toLowerCase().includes("kuota")) && (
+                      <button type="button" onClick={openPaywall} className="btn-primary btn-sm">
+                        {h.topUp}
+                      </button>
+                    )}
                 </div>
               )}
 
@@ -1327,18 +1291,20 @@ export default function Home() {
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-display text-sm font-medium text-ink">SaringRiset AI</span>
             <span className="text-muted">·</span>
-            <span>UU PDP No. 27/2022</span>
+            <span>{t.footer.privacyLaw}</span>
             <span className="text-muted">·</span>
-            <span>Zero LLM API</span>
+            <span>{t.footer.zeroLlm}</span>
           </div>
           <div className="flex flex-wrap items-center gap-4 font-medium">
+            <LanguageSwitcher variant="footer" />
+            <span className="hidden h-3.5 w-px bg-hairline-strong sm:inline-block" aria-hidden="true" />
             <Link
               to="/manual"
-              onMouseEnter={preloadManual}
-              onFocus={preloadManual}
+              onMouseEnter={() => { void import("./Manual"); }}
+              onFocus={() => { void import("./Manual"); }}
               className="transition-colors hover:text-ink hover:underline"
             >
-              Manual
+              {t.footer.manual}
             </Link>
             {config.paywall_enabled && (
               <button
@@ -1346,7 +1312,7 @@ export default function Home() {
                 onClick={openPaywall}
                 className="cursor-pointer transition-colors hover:text-ink hover:underline"
               >
-                Pack ({formatIDR(config.pack_price_idr)})
+                {t.footer.pack} ({formatIDR(config.pack_price_idr)})
               </button>
             )}
             <button
@@ -1354,15 +1320,15 @@ export default function Home() {
               onClick={openPrivacy}
               className="cursor-pointer transition-colors hover:text-ink hover:underline"
             >
-              Privacy &amp; Delete
+              {t.footer.privacyAndDelete}
             </button>
             <Link
               to="/admin"
-              onMouseEnter={preloadAdmin}
-              onFocus={preloadAdmin}
+              onMouseEnter={() => { void import("./Admin"); }}
+              onFocus={() => { void import("./Admin"); }}
               className="transition-colors hover:text-ink hover:underline"
             >
-              Admin
+              {t.footer.admin}
             </Link>
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { useLanguage } from "../lib/i18n";
 
 /**
  * Branded archival SVG pipeline diagram (cathrynlavery/diagram-design standards):
@@ -8,14 +9,16 @@ import { memo } from "react";
  * - Sans for node titles, mono for technical tags only
  */
 const PipelineDiagram = memo(function PipelineDiagram() {
+  const { t } = useLanguage();
+  const p = t.pipeline;
   return (
     <figure className="surface-card overflow-hidden p-4 sm:p-6">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <figcaption className="text-sm font-medium text-ink">
-          Extractive AI pipeline — zero generative rewriting
+          {p.title}
         </figcaption>
         <span className="font-mono text-xs text-muted">
-          10 PDFs → 5 rhetorical roles · [p. X] anchored
+          {p.meta}
         </span>
       </div>
 
@@ -24,7 +27,7 @@ const PipelineDiagram = memo(function PipelineDiagram() {
           viewBox="0 0 960 198"
           className="h-auto w-full min-w-[700px]"
           role="img"
-          aria-label="SaringRiset AI extractive pipeline: Academic PDFs to Two-Column Parser to Multi-Algorithm Classifier to Verbatim Literature Matrix"
+          aria-label={p.ariaLabel}
         >
           <defs>
             <marker
@@ -57,10 +60,10 @@ const PipelineDiagram = memo(function PipelineDiagram() {
           {/* Node 1: Academic PDFs (Input) */}
           <g transform="translate(20, 26)">
             <rect width="176" height="106" rx="8" fill="#fdfbf7" stroke="rgba(31,27,22,0.18)" strokeWidth="1" />
-            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#6e665c">01 · INPUT</text>
-            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">Academic PDFs</text>
-            <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">EN (IEEE, PubMed)</text>
-            <text x="16" y="85" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">ID (SINTA, Garuda)</text>
+            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#6e665c">{p.inputTag}</text>
+            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">{p.inputTitle}</text>
+            <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">{p.inputLine1}</text>
+            <text x="16" y="85" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">{p.inputLine2}</text>
           </g>
 
           {/* Connector 1 -> 2 */}
@@ -71,10 +74,10 @@ const PipelineDiagram = memo(function PipelineDiagram() {
           {/* Node 2: Page-Anchored Parser */}
           <g transform="translate(250, 26)">
             <rect width="194" height="106" rx="8" fill="#fdfbf7" stroke="rgba(31,27,22,0.18)" strokeWidth="1" />
-            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#6e665c">02 · PARSE</text>
-            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">Page-Anchored Split</text>
-            <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">2-column order + DOI</text>
-            <text x="16" y="85" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fill="#155e49">[p. X] + SHA-256</text>
+            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#6e665c">{p.parseTag}</text>
+            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">{p.parseTitle}</text>
+            <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">{p.parseLine1}</text>
+            <text x="16" y="85" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fill="#155e49">{p.parseLine2}</text>
           </g>
 
           {/* Connector 2 -> 3 */}
@@ -85,11 +88,11 @@ const PipelineDiagram = memo(function PipelineDiagram() {
           {/* Node 3: Focal Node — Multi-Algorithm Classifier */}
           <g transform="translate(498, 22)">
             <rect width="196" height="114" rx="8" fill="#eaf4f0" stroke="#155e49" strokeWidth="1.5" />
-            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="500" fill="#155e49">03 · CLASSIFY (LO 5)</text>
-            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">Multi-Algorithm ML</text>
+            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="500" fill="#155e49">{p.classifyTag}</text>
+            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">{p.classifyTitle}</text>
             <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#1f1b16">SciBERT · LinearSVM</text>
             <text x="16" y="85" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#1f1b16">RandomForest · Rules</text>
-            <text x="16" y="102" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#155e49">P(role) across 5 classes</text>
+            <text x="16" y="102" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#155e49">{p.classifyLine3}</text>
           </g>
 
           {/* Connector 3 -> 4 */}
@@ -100,19 +103,19 @@ const PipelineDiagram = memo(function PipelineDiagram() {
           {/* Node 4: Verbatim Literature Matrix (Output) */}
           <g transform="translate(740, 26)">
             <rect width="200" height="106" rx="8" fill="#efe9df" stroke="#155e49" strokeWidth="1.5" />
-            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="500" fill="#155e49">04 · OUTPUT</text>
-            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">Verbatim Matrix</text>
-            <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">Exact quotes + score</text>
+            <text x="16" y="24" fontFamily="IBM Plex Mono, monospace" fontSize="10" fontWeight="500" fill="#155e49">{p.outputTag}</text>
+            <text x="16" y="47" fontFamily="Instrument Sans, sans-serif" fontSize="14" fontWeight="600" fill="#1f1b16">{p.outputTitle}</text>
+            <text x="16" y="68" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#575046">{p.outputLine1}</text>
             <text x="16" y="87" fontFamily="IBM Plex Mono, monospace" fontSize="10" fill="#155e49">.xlsx · .docx · .bib · .ris</text>
           </g>
 
           {/* Bottom Ethical AI & Privacy guardrail strip */}
           <line x1="20" y1="154" x2="940" y2="154" stroke="rgba(31,27,22,0.12)" strokeDasharray="4 4" />
           <text x="20" y="177" fontFamily="IBM Plex Mono, monospace" fontSize="10.5" fill="#575046">
-            ETHICAL GUARDRAIL (LO 6):
+            {p.guardrailLabel}
           </text>
           <text x="195" y="177" fontFamily="Instrument Sans, sans-serif" fontSize="11.5" fill="#1f1b16">
-            Raw PDF bytes deleted in memory right after parse · Substring gate blocks invented words · UU PDP No. 27/2022 purge
+            {p.guardrailBody}
           </text>
         </svg>
       </div>

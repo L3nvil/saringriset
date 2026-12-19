@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Trash2, X } from "lucide-react";
 import { ApiError, deleteMyData } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 import { useModalFocusTrap } from "./useModalFocusTrap";
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 type Phase = "idle" | "confirm" | "deleting" | "done" | "error";
 
 export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
+  const { t } = useLanguage();
   const [phase, setPhase] = useState<Phase>("idle");
   const [message, setMessage] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -37,11 +39,11 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
     try {
       const result = await deleteMyData();
       setPhase("done");
-      setMessage(`${result.jobs_deleted} job(s) and ${result.usage_logs_deleted} log(s) permanently deleted.`);
+      setMessage(t.privacy.deletedMessage(result.jobs_deleted, result.usage_logs_deleted));
       onDeleted();
     } catch (caught) {
       setPhase("error");
-      setMessage(caught instanceof ApiError ? caught.message : "Deletion failed. Please try again.");
+      setMessage(caught instanceof ApiError ? caught.message : t.privacy.errDelete);
     }
   }
 
@@ -67,7 +69,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-hairline bg-surface/95 px-5 py-4 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-2.5">
             <h2 id="privacy-title" className="font-display text-xl font-medium text-ink">
-              Privacy &amp; Data
+              {t.privacy.title}
             </h2>
             <span className="rounded-md bg-pine-soft px-2 py-0.5 font-mono text-xs font-medium text-pine">
               UU PDP No. 27/2022
@@ -77,7 +79,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
             type="button"
             onClick={onClose}
             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 ease-archival hover:bg-raised hover:text-ink disabled:opacity-40"
-            aria-label="Close"
+            aria-label={t.common.close}
             disabled={phase === "deleting"}
           >
             <X size={18} strokeWidth={1.5} aria-hidden="true" />
@@ -86,7 +88,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
 
         <div className="space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap gap-2">
-            {["Zero External LLM", "Raw PDF Auto-Delete", "24h Auto-Purge", "Optional Account"].map((badge) => (
+            {t.privacy.badges.map((badge) => (
               <span
                 key={badge}
                 className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 py-1 font-mono text-xs text-ink"
@@ -99,19 +101,19 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
 
           <div className="grid gap-4 border-y border-hairline py-4 sm:grid-cols-2">
             <div>
-              <h3 className="field-label font-mono uppercase tracking-wider">Stored (24h anonymous)</h3>
+              <h3 className="field-label font-mono uppercase tracking-wider">{t.privacy.storedHeading}</h3>
               <ul className="space-y-1.5 text-xs text-secondary">
-                <li>Matrix JSON (24h TTL unless saved to account)</li>
-                <li>Random browser session ID</li>
-                <li>Optional account identifier + scrypt hash</li>
+                {t.privacy.storedItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
             <div>
-              <h3 className="field-label font-mono uppercase tracking-wider">Never Collected</h3>
+              <h3 className="field-label font-mono uppercase tracking-wider">{t.privacy.neverHeading}</h3>
               <ul className="space-y-1.5 text-xs text-secondary">
-                <li>Raw PDF bytes (purged right after parse)</li>
-                <li>NIK, phone number, or required PII</li>
-                <li>Payment cards or third-party ad trackers</li>
+                {t.privacy.neverItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
               </ul>
             </div>
           </div>
@@ -119,9 +121,9 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
           <div className="rounded-xl border border-caution/25 bg-caution-soft p-4" aria-live="polite">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
-                <h3 className="text-sm font-semibold text-ink">Delete All Session Data</h3>
+                <h3 className="text-sm font-semibold text-ink">{t.privacy.deleteTitle}</h3>
                 <p className="mt-0.5 text-xs text-secondary">
-                  Permanent · free quota is not reset.
+                  {t.privacy.deleteHint}
                 </p>
               </div>
               {phase === "idle" || phase === "error" || phase === "deleting" ? (
@@ -132,7 +134,7 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
                   disabled={phase === "deleting"}
                 >
                   <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                  {phase === "deleting" ? "Deleting…" : "Delete Data"}
+                  {phase === "deleting" ? t.privacy.deletingBtn : t.privacy.deleteBtn}
                 </button>
               ) : null}
             </div>
@@ -147,10 +149,10 @@ export default function PrivacyModal({ open, onClose, onDeleted }: Props) {
             {phase === "confirm" && (
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <button type="button" onClick={removeEverything} className="btn-danger btn-sm flex-1" autoFocus>
-                  Yes, Delete Permanently
+                  {t.privacy.confirmDeleteBtn}
                 </button>
                 <button type="button" onClick={() => setPhase("idle")} className="btn-secondary btn-sm flex-1">
-                  Cancel
+                  {t.common.cancel}
                 </button>
               </div>
             )}

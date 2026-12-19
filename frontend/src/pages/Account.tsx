@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import BrandMark from "../components/BrandMark";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import PrivacyModal from "../components/PrivacyModal";
 import {
   ApiError,
@@ -23,7 +24,6 @@ import {
   deleteJob,
   deleteMyData,
   exportMatrix,
-  formatDate,
   getCredits,
   getModels,
   getPublicConfig,
@@ -38,6 +38,7 @@ import {
   type SavedJobSummary,
   type UserAccount,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 import {
   getPreferredExport,
   getPreferredModel,
@@ -116,6 +117,8 @@ function initialsFor(name: string): string {
 }
 
 export default function Account() {
+  const { t, formatDate } = useLanguage();
+  const a = t.account;
   const navigate = useNavigate();
 
   const [user, setUser] = useState<UserAccount | null>(null);
@@ -147,11 +150,11 @@ export default function Account() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = "Account & Profile — SaringRiset AI";
+    document.title = a.documentTitle;
     return () => {
       document.title = prev;
     };
-  }, []);
+  }, [a.documentTitle]);
 
   const loadAccountData = useCallback(async () => {
     const token = getUserToken();
@@ -223,13 +226,13 @@ export default function Account() {
   function handleModelChange(nextModel: string) {
     setPreferredModelState(nextModel);
     setPreferredModel(nextModel);
-    setPrefSavedNote("Preferences saved locally");
+    setPrefSavedNote(a.prefsSaved);
   }
 
   function handleExportChange(nextFormat: ExportFormat) {
     setPreferredExportState(nextFormat);
     setPreferredExport(nextFormat);
-    setPrefSavedNote("Preferences saved locally");
+    setPrefSavedNote(a.prefsSaved);
   }
 
   async function handleDeleteJob(jobId: string) {
@@ -237,9 +240,9 @@ export default function Account() {
     try {
       await deleteJob(jobId);
       setJobs((current) => current.filter((item) => item.id !== jobId));
-      showToast("Saved matrix deleted");
+      showToast(a.toastDeletedMatrix);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Failed to delete matrix.");
+      setError(caught instanceof ApiError ? caught.message : a.errDeleteMatrix);
     }
   }
 
@@ -247,9 +250,9 @@ export default function Account() {
     setError("");
     try {
       await exportMatrix(format, [], jobId);
-      showToast(`Downloaded .${format}`);
+      showToast(a.toastDownloaded(format));
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Export failed.");
+      setError(caught instanceof ApiError ? caught.message : a.errExport);
     }
   }
 
@@ -265,10 +268,10 @@ export default function Account() {
     try {
       await deleteMyData();
       setConfirmDeleteSession(false);
-      showToast("Session data deleted");
+      showToast(a.toastSessionDeleted);
       await loadAccountData();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Failed to delete session data.");
+      setError(caught instanceof ApiError ? caught.message : a.errDeleteSession);
     } finally {
       setDeletingSession(false);
     }
@@ -284,17 +287,15 @@ export default function Account() {
       setConfirmDeleteAccount(false);
       navigate("/login?reason=account_deleted", { replace: true });
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Account deletion failed.");
+      setError(caught instanceof ApiError ? caught.message : a.errDeleteAccount);
     } finally {
       setDeletingAccount(false);
     }
   }
 
   const sessionId = getSessionId();
-  const displayName = user ? user.display_name : "Guest Research Session";
-  const subtitle = user
-    ? user.identifier
-    : `Anonymous browser session · ${sessionId.slice(0, 8)}`;
+  const displayName = user ? user.display_name : a.guestName;
+  const subtitle = user ? user.identifier : a.guestSubtitle(sessionId.slice(0, 8));
 
   if (!getUserToken() || (!loading && !user)) {
     return null;
@@ -309,54 +310,56 @@ export default function Account() {
             <BrandMark />
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm text-secondary md:flex" aria-label="Main navigation">
+          <nav className="hidden items-center gap-5 whitespace-nowrap text-sm text-secondary lg:flex xl:gap-6" aria-label={t.nav.mainAria}>
             <Link to="/#upload" className="transition-colors duration-150 ease-archival hover:text-ink">
-              Upload
+              {t.nav.upload}
             </Link>
             <Link to="/#benchmark" className="transition-colors duration-150 ease-archival hover:text-ink">
-              Benchmark
+              {t.nav.benchmark}
             </Link>
             <Link to="/manual" className="transition-colors duration-150 ease-archival hover:text-ink">
-              Manual
+              {t.nav.manual}
             </Link>
             <button
               type="button"
               onClick={() => setPrivacyOpen(true)}
               className="cursor-pointer transition-colors duration-150 ease-archival hover:text-ink"
             >
-              Privacy
+              {t.nav.privacy}
             </button>
             <Link to="/admin" className="transition-colors duration-150 ease-archival hover:text-ink">
-              Admin
+              {t.nav.admin}
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
+            <LanguageSwitcher variant="navbar" withDivider />
+
             <a
               href="#matrices"
-              className="btn-secondary btn-nav hidden sm:inline-flex"
-              title="Open saved Literature Matrices"
+              className="btn-secondary btn-nav hidden whitespace-nowrap sm:inline-flex"
+              title={t.nav.myMatricesTitle}
             >
               <FolderClock size={14} strokeWidth={1.6} aria-hidden="true" />
-              <span>My Matrices</span>
+              <span>{t.nav.myMatrices}</span>
             </a>
 
             {loading ? (
-              <span className="skeleton hidden h-9 w-[96px] md:inline-block" aria-hidden="true" />
+              <span className="skeleton hidden h-9 w-[96px] lg:inline-block" aria-hidden="true" />
             ) : user ? (
               <Link
                 to="/account"
                 aria-current="page"
-                className="btn-secondary btn-nav hidden md:inline-flex"
-                title="Open your researcher account"
+                className="btn-secondary btn-nav hidden whitespace-nowrap lg:inline-flex"
+                title={t.nav.accountTitle}
               >
                 <User size={14} strokeWidth={1.6} aria-hidden="true" />
                 <span className="max-w-[116px] truncate">{user.display_name}</span>
               </Link>
             ) : (
-              <Link to="/login" className="btn-secondary btn-nav hidden md:inline-flex">
+              <Link to="/login" className="btn-secondary btn-nav hidden whitespace-nowrap lg:inline-flex">
                 <User size={14} strokeWidth={1.6} aria-hidden="true" />
-                Sign in
+                {t.nav.signIn}
               </Link>
             )}
 
@@ -365,8 +368,8 @@ export default function Account() {
               onClick={() => setMobileMenuOpen((open) => !open)}
               aria-expanded={mobileMenuOpen}
               aria-controls="account-mobile-nav"
-              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-surface text-ink md:hidden"
+              aria-label={mobileMenuOpen ? t.nav.closeMenu : t.nav.openMenu}
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-hairline bg-surface text-ink lg:hidden"
             >
               {mobileMenuOpen ? (
                 <X size={18} strokeWidth={1.5} aria-hidden="true" />
@@ -380,8 +383,8 @@ export default function Account() {
         {mobileMenuOpen && (
           <nav
             id="account-mobile-nav"
-            aria-label="Mobile navigation"
-            className="border-t border-hairline bg-surface px-4 pb-4 pt-2 md:hidden"
+            aria-label={t.nav.mobileAria}
+            className="border-t border-hairline bg-surface px-4 pb-4 pt-2 lg:hidden"
           >
             <div className="grid gap-1 text-sm">
               <Link
@@ -389,28 +392,28 @@ export default function Account() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Upload PDF
+                {t.nav.uploadPdf}
               </Link>
               <Link
                 to="/#benchmark"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Benchmark
+                {t.nav.benchmark}
               </Link>
               <Link
                 to="/manual"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Instruction Manual
+                {t.nav.manualFull}
               </Link>
               <a
                 href="#matrices"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                {user ? `My Matrices (${user.display_name})` : "My Matrices"}
+                {user ? `${t.nav.myMatrices} (${user.display_name})` : t.nav.myMatrices}
               </a>
               <button
                 type="button"
@@ -420,7 +423,7 @@ export default function Account() {
                 }}
                 className="flex min-h-[44px] cursor-pointer items-center rounded-lg px-3 text-left font-medium text-ink hover:bg-raised"
               >
-                Privacy &amp; Delete Data
+                {t.nav.privacyAndDelete}
               </button>
               {loading ? (
                 <div className="px-3 py-2.5" aria-hidden="true">
@@ -435,7 +438,7 @@ export default function Account() {
                   }}
                   className="flex min-h-[44px] cursor-pointer items-center rounded-lg px-3 text-left font-medium text-danger hover:bg-danger-soft"
                 >
-                  Sign out
+                  {t.nav.signOut}
                 </button>
               ) : (
                 <Link
@@ -443,7 +446,7 @@ export default function Account() {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-pine-ink hover:bg-raised"
                 >
-                  Sign in / Create account
+                  {t.nav.signInOrCreate}
                 </Link>
               )}
               <Link
@@ -451,7 +454,7 @@ export default function Account() {
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex min-h-[44px] items-center rounded-lg px-3 font-medium text-ink hover:bg-raised"
               >
-                Admin
+                {t.nav.admin}
               </Link>
             </div>
           </nav>
@@ -467,7 +470,7 @@ export default function Account() {
               className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-pine-ink transition-colors duration-150 ease-archival hover:text-pine-hover hover:underline"
             >
               <ArrowLeft size={13} strokeWidth={1.75} aria-hidden="true" />
-              Back
+              {t.common.back}
             </Link>
 
             <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
@@ -507,7 +510,7 @@ export default function Account() {
             {/* 3-column hairline ledger matching Home */}
             <dl className="mt-8 grid grid-cols-1 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               <div className="p-5">
-                <dt className="text-xs font-medium text-secondary">Saved matrices</dt>
+                <dt className="text-xs font-medium text-secondary">{a.savedMatrices}</dt>
                 {loading ? (
                   <>
                     <dd className="mt-1.5">
@@ -521,14 +524,14 @@ export default function Account() {
                       {jobs.length}
                     </dd>
                     <p className="mt-2 text-xs text-muted">
-                      {user ? "Synced to account" : "24h browser session"}
+                      {user ? a.syncedToAccount : a.browserSession24h}
                     </p>
                   </>
                 )}
               </div>
 
               <div className="p-5">
-                <dt className="text-xs font-medium text-secondary">PDFs extracted</dt>
+                <dt className="text-xs font-medium text-secondary">{a.pdfsExtracted}</dt>
                 {loading ? (
                   <>
                     <dd className="mt-1.5">
@@ -541,13 +544,13 @@ export default function Account() {
                     <dd className="tabular mt-1.5 font-display text-3xl font-normal leading-none text-ink">
                       {totalExtractedPapers}
                     </dd>
-                    <p className="mt-2 text-xs text-muted">Across saved batches</p>
+                    <p className="mt-2 text-xs text-muted">{a.acrossSavedBatches}</p>
                   </>
                 )}
               </div>
 
               <div className="p-5">
-                <dt className="text-xs font-medium text-secondary">Quota status</dt>
+                <dt className="text-xs font-medium text-secondary">{a.quotaStatus}</dt>
                 {loading ? (
                   <>
                     <dd className="mt-1.5">
@@ -561,9 +564,11 @@ export default function Account() {
                       {balance?.total_remaining ?? config?.free_pdf_limit ?? 2} PDF
                     </dd>
                     <p className="mt-2 text-xs text-muted">
-                      Free quota {balance?.free_remaining ?? config?.free_pdf_limit ?? 2}/
-                      {balance?.free_limit ?? config?.free_pdf_limit ?? 2}
-                      {(balance?.paid_credits ?? 0) > 0 ? ` · +${balance!.paid_credits} paid` : ""}
+                      {a.freeQuotaSub(
+                        balance?.free_remaining ?? config?.free_pdf_limit ?? 2,
+                        balance?.free_limit ?? config?.free_pdf_limit ?? 2,
+                        balance?.paid_credits ?? 0,
+                      )}
                     </p>
                   </>
                 )}
@@ -587,19 +592,18 @@ export default function Account() {
             <div className="surface-card flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
               <div>
                 <p className="text-sm font-medium text-ink">
-                  Viewing anonymous browser session
+                  {a.anonBannerTitle}
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-secondary">
-                  Matrices created here expire automatically after 24 hours. Sign in or create a
-                  free account to keep your history across devices.
+                  {a.anonBannerBody}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2">
                 <Link to="/login?mode=register" className="btn-primary btn-sm">
-                  Create account
+                  {a.createAccount}
                 </Link>
                 <Link to="/login" className="btn-secondary btn-sm">
-                  Sign in
+                  {t.nav.signIn}
                 </Link>
               </div>
             </div>
@@ -608,15 +612,13 @@ export default function Account() {
           {/* Identity + Workbench Preferences */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="surface-card min-w-0 p-6">
-              <h2 className="text-base font-medium text-ink">Account identity</h2>
-              <p className="mt-1 text-xs text-secondary">
-                Minimal pseudonymous profile stored for your Literature Matrix workspace
-              </p>
+              <h2 className="text-base font-medium text-ink">{a.identityTitle}</h2>
+              <p className="mt-1 text-xs text-secondary">{a.identitySubtitle}</p>
               <dl className="mt-5 divide-y divide-hairline border-t border-hairline text-xs">
                 {loading ? (
                   <>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="text-secondary">Display name</dt>
+                      <dt className="text-secondary">{a.displayName}</dt>
                       <dd className="skeleton h-3.5 w-32" aria-hidden="true" />
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
@@ -624,48 +626,48 @@ export default function Account() {
                       <dd className="skeleton h-3.5 w-28" aria-hidden="true" />
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="text-secondary">Authentication</dt>
+                      <dt className="text-secondary">{a.authentication}</dt>
                       <dd className="skeleton h-5 w-28" aria-hidden="true" />
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="text-secondary">Member since</dt>
+                      <dt className="text-secondary">{a.memberSince}</dt>
                       <dd className="skeleton h-3.5 w-24" aria-hidden="true" />
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="text-secondary">Last sign-in</dt>
+                      <dt className="text-secondary">{a.lastSignIn}</dt>
                       <dd className="skeleton h-3.5 w-24" aria-hidden="true" />
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="shrink-0 text-secondary">Display name</dt>
+                      <dt className="shrink-0 text-secondary">{a.displayName}</dt>
                       <dd className="min-w-0 truncate font-medium text-ink">{displayName}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
                       <dt className="shrink-0 text-secondary">
-                        {user ? "Identifier" : "Session ID"}
+                        {user ? a.identifier : a.sessionId}
                       </dt>
                       <dd className="min-w-0 truncate font-mono text-ink">
                         {user ? user.identifier : `${sessionId.slice(0, 12)}…`}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="text-secondary">Authentication</dt>
+                      <dt className="text-secondary">{a.authentication}</dt>
                       <dd className="rounded-md bg-raised px-2 py-0.5 font-mono text-secondary">
-                        {user ? "Registered · scrypt" : "Anonymous session"}
+                        {user ? a.authRegistered : a.authAnon}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="text-secondary">Member since</dt>
+                      <dt className="text-secondary">{a.memberSince}</dt>
                       <dd className="tabular text-ink">
-                        {user ? formatDate(user.created_at) : "Current browser session"}
+                        {user ? formatDate(user.created_at) : a.currentSession}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between gap-4 py-3">
-                      <dt className="text-secondary">Last sign-in</dt>
+                      <dt className="text-secondary">{a.lastSignIn}</dt>
                       <dd className="tabular text-ink">
-                        {user ? formatDate(user.last_login_at) : "Not signed in"}
+                        {user ? formatDate(user.last_login_at) : a.notSignedIn}
                       </dd>
                     </div>
                   </>
@@ -676,14 +678,12 @@ export default function Account() {
             <section id="preferences" className="scroll-mt-20 surface-card min-w-0 p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-medium text-ink">Workbench preferences</h2>
-                  <p className="mt-1 text-xs text-secondary">
-                    Defaults applied whenever you open the Upload Workbench
-                  </p>
+                  <h2 className="text-base font-medium text-ink">{a.prefsTitle}</h2>
+                  <p className="mt-1 text-xs text-secondary">{a.prefsSubtitle}</p>
                 </div>
                 {prefSavedNote && (
                   <span className="shrink-0 whitespace-nowrap font-mono text-xs text-positive">
-                    {prefSavedNote}
+                    {a.prefsSaved}
                   </span>
                 )}
               </div>
@@ -691,7 +691,7 @@ export default function Account() {
               <div className="mt-5 space-y-5">
                 <div>
                   <label htmlFor="pref-model" className="field-label">
-                    Default classification model
+                    {a.defaultModel}
                   </label>
                   <select
                     id="pref-model"
@@ -709,11 +709,11 @@ export default function Account() {
                 </div>
 
                 <div>
-                  <p className="field-label">Preferred export format</p>
+                  <p className="field-label">{a.preferredExport}</p>
                   <div
                     className="inline-flex rounded-lg border border-action-border bg-white p-0.5 shadow-btn"
                     role="group"
-                    aria-label="Preferred export format"
+                    aria-label={a.preferredExport}
                   >
                     {(["xlsx", "docx", "bib", "ris"] as const).map((fmt) => (
                       <button
@@ -740,10 +740,8 @@ export default function Account() {
           <section id="matrices" className="scroll-mt-20 surface-card overflow-hidden">
             <div className="flex flex-col justify-between gap-3 border-b border-hairline px-6 py-4 sm:flex-row sm:items-center">
               <div>
-                <h2 className="text-base font-medium text-ink">Saved Matrices</h2>
-                <p className="text-xs text-secondary">
-                  Re-open any extracted batch in the matrix table or export directly
-                </p>
+                <h2 className="text-base font-medium text-ink">{a.matricesTitle}</h2>
+                <p className="text-xs text-secondary">{a.matricesSubtitle}</p>
               </div>
               <div className="relative w-full sm:w-64">
                 <Search
@@ -756,9 +754,9 @@ export default function Account() {
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search matrices…"
+                  placeholder={a.searchPlaceholder}
                   className="input-field h-9 min-h-0 pl-9 text-xs"
-                  aria-label="Search saved matrices"
+                  aria-label={a.searchAria}
                 />
               </div>
             </div>
@@ -786,13 +784,11 @@ export default function Account() {
             ) : filteredJobs.length === 0 ? (
               <div className="p-8 text-center">
                 <p className="text-sm text-secondary">
-                  {jobs.length === 0
-                    ? "No saved matrices yet. Upload academic PDFs or run a sample in the workbench."
-                    : `No saved matrices matching “${searchQuery}”.`}
+                  {jobs.length === 0 ? a.emptyNoMatrices : a.emptyNoMatch(searchQuery)}
                 </p>
                 {jobs.length === 0 && (
                   <Link to="/#upload" className="btn-primary btn-sm mt-4">
-                    Upload PDF
+                    {t.home.uploadPdfBtn}
                   </Link>
                 )}
               </div>
@@ -831,10 +827,10 @@ export default function Account() {
                       <button
                         type="button"
                         onClick={() => navigate(`/?job=${encodeURIComponent(job.id)}`)}
-                        className="btn-primary btn-sm"
+                        className="btn-primary btn-sm whitespace-nowrap"
                       >
                         <FolderOpen size={14} strokeWidth={1.6} aria-hidden="true" />
-                        Open
+                        {t.common.open}
                       </button>
                       {(["xlsx", "docx", "bib", "ris"] as const).map((fmt) => (
                         <button
@@ -842,7 +838,7 @@ export default function Account() {
                           type="button"
                           onClick={() => void handleQuickExport(job.id, fmt)}
                           className="btn-micro min-h-[36px] px-2.5"
-                          title={`Export .${fmt}`}
+                          title={a.exportTitle(fmt)}
                         >
                           <Download size={12} strokeWidth={1.6} aria-hidden="true" />.{fmt}
                         </button>
@@ -851,8 +847,8 @@ export default function Account() {
                         type="button"
                         onClick={() => void handleDeleteJob(job.id)}
                         className="btn-danger-outline btn-sm px-2.5"
-                        aria-label={`Delete matrix ${job.id.slice(0, 8)}`}
-                        title="Delete saved matrix"
+                        aria-label={a.deleteMatrixAria(job.id.slice(0, 8))}
+                        title={a.deleteMatrixTitle}
                       >
                         <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
                       </button>
@@ -865,13 +861,9 @@ export default function Account() {
 
           {/* Privacy & Data (UU PDP No. 27/2022) */}
           <section id="privacy" className="scroll-mt-20 surface-card p-6">
-            <h2 className="text-base font-medium text-ink">
-              Privacy &amp; data control (UU PDP No. 27/2022)
-            </h2>
+            <h2 className="text-base font-medium text-ink">{a.privacyTitle}</h2>
             <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-secondary">
-              Uploaded PDF bytes are deleted in RAM right after sentence extraction and never sent
-              to external LLM providers. You may clear your browser session data or permanently
-              delete your registered account at any time.
+              {a.privacyBody}
             </p>
 
             <div
@@ -881,10 +873,9 @@ export default function Account() {
             >
               <div className="flex flex-col justify-between rounded-xl border border-hairline bg-canvas p-4">
                 <div>
-                  <p className="text-sm font-medium text-ink">Clear session matrices</p>
+                  <p className="text-sm font-medium text-ink">{a.clearSessionTitle}</p>
                   <p className="mt-1 text-xs leading-relaxed text-secondary">
-                    Removes extracted matrices and anonymous logs linked to your current browser
-                    session.
+                    {a.clearSessionBody}
                   </p>
                 </div>
                 {confirmDeleteSession ? (
@@ -896,7 +887,7 @@ export default function Account() {
                       aria-busy={deletingSession}
                       className="btn-danger btn-sm"
                     >
-                      {deletingSession ? "Deleting…" : "Confirm clear session"}
+                      {deletingSession ? a.deleting : a.confirmClearSession}
                     </button>
                     <button
                       type="button"
@@ -904,7 +895,7 @@ export default function Account() {
                       disabled={deletingSession}
                       className="btn-secondary btn-sm"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </button>
                   </div>
                 ) : (
@@ -914,7 +905,7 @@ export default function Account() {
                     className="btn-danger-outline btn-sm mt-4 self-start"
                   >
                     <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
-                    Delete session data
+                    {a.deleteSessionBtn}
                   </button>
                 )}
               </div>
@@ -939,10 +930,9 @@ export default function Account() {
                   <>
                     <div className="flex flex-col justify-between rounded-xl border border-hairline bg-canvas p-4">
                       <div>
-                        <p className="text-sm font-medium text-ink">Sign out of this device</p>
+                        <p className="text-sm font-medium text-ink">{a.signOutCardTitle}</p>
                         <p className="mt-1 text-xs leading-relaxed text-secondary">
-                          Ends your active session in this browser. Your saved matrices remain tied
-                          to your account.
+                          {a.signOutCardBody}
                         </p>
                       </div>
                       <button
@@ -951,16 +941,15 @@ export default function Account() {
                         className="btn-danger-outline btn-sm mt-4 self-start"
                       >
                         <LogOut size={14} strokeWidth={1.6} aria-hidden="true" />
-                        Sign out
+                        {t.nav.signOut}
                       </button>
                     </div>
 
                     <div className="flex flex-col justify-between rounded-xl border border-danger/25 bg-danger-soft/50 p-4">
                       <div>
-                        <p className="text-sm font-medium text-ink">Delete registered account</p>
+                        <p className="text-sm font-medium text-ink">{a.deleteAccountTitle}</p>
                         <p className="mt-1 text-xs leading-relaxed text-secondary">
-                          Permanently erases your account credentials and all saved matrices from
-                          the database.
+                          {a.deleteAccountBody}
                         </p>
                       </div>
                       {confirmDeleteAccount ? (
@@ -972,7 +961,7 @@ export default function Account() {
                             aria-busy={deletingAccount}
                             className="btn-danger btn-sm"
                           >
-                            {deletingAccount ? "Deleting…" : "Yes, delete account"}
+                            {deletingAccount ? a.deleting : a.confirmDeleteAccount}
                           </button>
                           <button
                             type="button"
@@ -980,7 +969,7 @@ export default function Account() {
                             disabled={deletingAccount}
                             className="btn-secondary btn-sm"
                           >
-                            Cancel
+                            {t.common.cancel}
                           </button>
                         </div>
                       ) : (
@@ -990,7 +979,7 @@ export default function Account() {
                           className="btn-danger-outline btn-sm mt-4 self-start"
                         >
                           <UserX size={14} strokeWidth={1.6} aria-hidden="true" />
-                          Delete account permanently
+                          {a.deleteAccountBtn}
                         </button>
                       )}
                     </div>
@@ -1008,19 +997,21 @@ export default function Account() {
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-display text-sm font-medium text-ink">SaringRiset AI</span>
             <span className="text-muted">·</span>
-            <span>UU PDP No. 27/2022</span>
+            <span>{t.footer.privacyLaw}</span>
             <span className="text-muted">·</span>
-            <span>Zero LLM API</span>
+            <span>{t.footer.zeroLlm}</span>
           </div>
           <div className="flex flex-wrap items-center gap-4 font-medium">
+            <LanguageSwitcher variant="footer" />
+            <span className="hidden h-3.5 w-px bg-hairline-strong sm:inline-block" aria-hidden="true" />
             <Link to="/#upload" className="transition-colors hover:text-ink hover:underline">
-              Upload
+              {t.footer.upload}
             </Link>
             <Link to="/manual" className="transition-colors hover:text-ink hover:underline">
-              Manual
+              {t.footer.manual}
             </Link>
             <Link to="/admin" className="transition-colors hover:text-ink hover:underline">
-              Admin
+              {t.footer.admin}
             </Link>
           </div>
         </div>
@@ -1031,7 +1022,7 @@ export default function Account() {
         onClose={() => setPrivacyOpen(false)}
         onDeleted={() => {
           void loadAccountData();
-          showToast("Session data deleted");
+          showToast(a.toastSessionDeleted);
         }}
       />
 

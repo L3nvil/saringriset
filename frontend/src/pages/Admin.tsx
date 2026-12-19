@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Check, Copy, Download, Eye, EyeOff, LogOut, RefreshCw, Search } from "lucide-react";
 import BrandMark from "../components/BrandMark";
+import LanguageSwitcher from "../components/LanguageSwitcher";
 import {
   ADMIN_TOKEN_KEY,
   ApiError,
@@ -11,11 +12,11 @@ import {
   adminLogin,
   adminStats,
   downloadAdminLogs,
-  formatDate,
   formatIDR,
   type AdminCode,
   type AdminStats,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 
 function StatCard({
   label,
@@ -50,6 +51,7 @@ function LoginScreen({
 }: {
   onLogin: (token: string, warning?: string | null) => void;
 }) {
+  const { t } = useLanguage();
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -63,14 +65,17 @@ function LoginScreen({
       const response = await adminLogin(password);
       onLogin(response.token, response.warning);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Sign in failed.");
+      setError(caught instanceof ApiError ? caught.message : t.admin.errLogin);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
+    <div className="relative flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
+      <div className="absolute right-4 top-4 sm:right-6 sm:top-5">
+        <LanguageSwitcher variant="navbar" />
+      </div>
       <div className="w-full max-w-sm">
         <div className="mb-6 flex justify-center">
           <Link to="/">
@@ -79,12 +84,12 @@ function LoginScreen({
         </div>
         <div className="surface-card p-6">
           <h1 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink">
-            Admin Console
+            {t.admin.consoleTitle}
           </h1>
           <form onSubmit={submit} className="mt-5 space-y-4">
             <div>
               <label htmlFor="admin-password" className="field-label">
-                Password
+                {t.admin.password}
               </label>
               <div className="relative">
                 <input
@@ -101,7 +106,7 @@ function LoginScreen({
                   type="button"
                   onClick={() => setShow((value) => !value)}
                   className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink"
-                  aria-label={show ? "Hide password" : "Show password"}
+                  aria-label={show ? t.admin.hidePassword : t.admin.showPassword}
                 >
                   {show ? <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.5} aria-hidden="true" />}
                 </button>
@@ -113,13 +118,13 @@ function LoginScreen({
               </p>
             )}
             <button type="submit" className="btn-primary w-full" disabled={loading || !password}>
-              {loading ? "Signing in…" : "Sign in"}
+              {loading ? t.admin.signingIn : t.admin.signIn}
             </button>
           </form>
         </div>
         <p className="mt-4 text-center text-xs text-muted">
           <Link to="/" className="hover:text-ink hover:underline">
-            ← Back to SaringRiset AI
+            {t.admin.backHome}
           </Link>
         </p>
       </div>
@@ -128,6 +133,7 @@ function LoginScreen({
 }
 
 export default function Admin() {
+  const { t, formatDate } = useLanguage();
   const [token, setToken] = useState<string | null>(() => {
     try {
       return sessionStorage.getItem(ADMIN_TOKEN_KEY);
@@ -152,7 +158,7 @@ export default function Admin() {
 
   useEffect(() => {
     const prevTitle = document.title;
-    document.title = "Admin | SaringRiset AI";
+    document.title = t.admin.documentTitle;
     const existing = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     const prevRobots = existing?.content ?? null;
     if (existing) {
@@ -170,7 +176,7 @@ export default function Admin() {
       document.head.removeChild(robots);
       document.title = prevTitle;
     };
-  }, []);
+  }, [t.admin.documentTitle]);
 
   function logout() {
     setToken(null);
@@ -197,9 +203,9 @@ export default function Admin() {
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         logout();
-        setError("Session expired. Sign in again.");
+        setError(t.admin.errSessionExpired);
       } else {
-        setError(caught instanceof ApiError ? caught.message : "Failed to load admin data.");
+        setError(caught instanceof ApiError ? caught.message : t.admin.errLoad);
       }
     } finally {
       setLoading(false);
@@ -239,7 +245,7 @@ export default function Admin() {
       await load(token);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) logout();
-      setError(caught instanceof ApiError ? caught.message : "Failed to generate codes.");
+      setError(caught instanceof ApiError ? caught.message : t.admin.errGenerate);
     } finally {
       setGenerating(false);
     }
@@ -285,15 +291,16 @@ export default function Admin() {
             <Link to="/">
               <BrandMark />
             </Link>
-            <span className="font-mono text-xs text-muted">/ admin</span>
+            <span className="font-mono text-xs text-muted">{t.admin.breadcrumb}</span>
           </div>
           <div className="flex items-center gap-2">
-            <Link to="/" className="btn-secondary btn-nav">
-              App
+            <LanguageSwitcher variant="navbar" withDivider />
+            <Link to="/" className="btn-secondary btn-nav whitespace-nowrap">
+              {t.admin.appBtn}
             </Link>
-            <button type="button" onClick={logout} className="btn-secondary btn-nav">
+            <button type="button" onClick={logout} className="btn-secondary btn-nav whitespace-nowrap">
               <LogOut size={14} strokeWidth={1.6} aria-hidden="true" />
-              Sign out
+              {t.admin.signOut}
             </button>
           </div>
         </div>
@@ -303,10 +310,10 @@ export default function Admin() {
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-display text-2xl font-normal tracking-[-0.02em] text-ink sm:text-3xl">
-              Codes &amp; Revenue
+              {t.admin.heading}
             </h1>
             <span className="rounded-md bg-pine-soft px-2 py-0.5 font-mono text-xs text-pine">
-              Anonymized · UU PDP
+              {t.admin.badge}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -318,7 +325,7 @@ export default function Admin() {
                 try {
                   await downloadAdminLogs(token);
                 } catch (caught) {
-                  setError(caught instanceof ApiError ? caught.message : "CSV download failed.");
+                  setError(caught instanceof ApiError ? caught.message : t.admin.errCsv);
                 } finally {
                   setDownloadingLogs(false);
                 }
@@ -327,7 +334,7 @@ export default function Admin() {
               disabled={downloadingLogs}
             >
               <Download size={14} strokeWidth={1.6} aria-hidden="true" />
-              {downloadingLogs ? "Exporting…" : "Export CSV"}
+              {downloadingLogs ? t.admin.exporting : t.admin.exportCsv}
             </button>
             <button
               type="button"
@@ -336,7 +343,7 @@ export default function Admin() {
               disabled={loading}
             >
               <RefreshCw size={14} strokeWidth={1.6} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-              {loading ? "Syncing…" : "Refresh"}
+              {loading ? t.admin.syncing : t.admin.refresh}
             </button>
           </div>
         </div>
@@ -355,28 +362,28 @@ export default function Admin() {
         {/* KPI Cards */}
         <section className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            label="Revenue"
+            label={t.admin.revenueLabel}
             value={formatIDR(stats?.codes.revenue_idr ?? 0)}
-            hint={`${stats?.codes.redeemed ?? 0} codes redeemed`}
+            hint={t.admin.codesRedeemedHint(stats?.codes.redeemed ?? 0)}
             accent
             loading={initialLoading}
           />
           <StatCard
-            label="Access Codes"
-            value={`${stats?.codes.unused ?? 0} unused`}
-            hint={`${stats?.codes.generated ?? 0} total · ${stats?.codes.credits_redeemed ?? 0} credits`}
+            label={t.admin.accessCodesLabel}
+            value={t.admin.unusedValue(stats?.codes.unused ?? 0)}
+            hint={t.admin.accessCodesHint(stats?.codes.generated ?? 0, stats?.codes.credits_redeemed ?? 0)}
             loading={initialLoading}
           />
           <StatCard
-            label="Papers Processed"
+            label={t.admin.papersProcessedLabel}
             value={String(stats?.usage.papers_processed ?? 0)}
-            hint={`${stats?.usage.jobs ?? 0} jobs`}
+            hint={t.admin.jobsHint(stats?.usage.jobs ?? 0)}
             loading={initialLoading}
           />
           <StatCard
-            label="Sessions"
+            label={t.admin.sessionsLabel}
             value={String(stats?.usage.unique_sessions ?? 0)}
-            hint="Hashed anonymous IDs"
+            hint={t.admin.sessionsHint}
             loading={initialLoading}
           />
         </section>
@@ -384,12 +391,12 @@ export default function Admin() {
         {/* Generator + Daily Usage */}
         <section className="mt-6 grid gap-6 lg:grid-cols-2">
           <div className="surface-card p-5">
-            <h2 className="font-display text-xl font-normal text-ink">Generate Access Codes</h2>
+            <h2 className="font-display text-xl font-normal text-ink">{t.admin.generateTitle}</h2>
             <form onSubmit={generate} className="mt-4 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="code-count" className="field-label">
-                    Count
+                    {t.admin.countLabel}
                   </label>
                   <input
                     id="code-count"
@@ -403,7 +410,7 @@ export default function Admin() {
                 </div>
                 <div>
                   <label htmlFor="code-credits" className="field-label">
-                    Credits / code
+                    {t.admin.creditsPerCodeLabel}
                   </label>
                   <input
                     id="code-credits"
@@ -418,7 +425,7 @@ export default function Admin() {
               </div>
               <div>
                 <label htmlFor="code-note" className="field-label">
-                  Note (optional)
+                  {t.admin.noteLabel}
                 </label>
                 <input
                   id="code-note"
@@ -426,12 +433,12 @@ export default function Admin() {
                   maxLength={200}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
-                  placeholder="QRIS batch / buyer reference"
+                  placeholder={t.admin.notePlaceholder}
                   className="input-field"
                 />
               </div>
               <button type="submit" className="btn-primary w-full" disabled={generating}>
-                {generating ? "Generating…" : `Generate ${count} Code${count > 1 ? "s" : ""}`}
+                {generating ? t.admin.generating : t.admin.generateBtn(count)}
               </button>
             </form>
 
@@ -439,7 +446,7 @@ export default function Admin() {
               <div className="mt-4 rounded-xl border border-positive/25 bg-positive-soft p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-ink">
-                    New codes (shown once)
+                    {t.admin.newCodesTitle}
                   </p>
                   <button
                     type="button"
@@ -447,7 +454,7 @@ export default function Admin() {
                     className="btn-secondary btn-sm"
                   >
                     {copyState === "all" ? <Check size={14} /> : <Copy size={14} />}
-                    {copyState === "all" ? "Copied" : "Copy all"}
+                    {copyState === "all" ? t.common.copied : t.common.copyAll}
                   </button>
                 </div>
                 <ul className="mt-3 space-y-2">
@@ -462,7 +469,7 @@ export default function Admin() {
                         onClick={() => copy(item.code, item.code)}
                         className="btn-secondary btn-sm min-w-[74px]"
                       >
-                        {copyState === item.code ? "Copied" : "Copy"}
+                        {copyState === item.code ? t.common.copied : t.common.copy}
                       </button>
                     </li>
                   ))}
@@ -472,7 +479,7 @@ export default function Admin() {
           </div>
 
           <div className="surface-card p-5">
-            <h2 className="font-display text-xl font-normal text-ink">Daily Papers (14d)</h2>
+            <h2 className="font-display text-xl font-normal text-ink">{t.admin.dailyTitle}</h2>
             <div className="mt-4 space-y-2.5">
               {stats?.usage.daily.length ? (
                 stats.usage.daily.map((day) => (
@@ -490,14 +497,14 @@ export default function Admin() {
                   </div>
                 ))
               ) : (
-                <p className="py-6 text-center text-xs text-muted">No usage recorded yet.</p>
+                <p className="py-6 text-center text-xs text-muted">{t.admin.noUsage}</p>
               )}
             </div>
 
             {stats?.revenue_proof?.length ? (
               <div className="mt-6 border-t border-hairline pt-4">
                 <h3 className="font-mono text-xs uppercase tracking-wider text-secondary">
-                  Recent Redemptions
+                  {t.admin.recentRedemptions}
                 </h3>
                 <ul className="mt-2 divide-y divide-hairline text-xs">
                   {stats.revenue_proof.slice(0, 6).map((item, idx) => (
@@ -519,7 +526,7 @@ export default function Admin() {
         <section className="surface-card mt-6 overflow-hidden">
           <div className="flex flex-col justify-between gap-3 border-b border-hairline p-4 sm:flex-row sm:items-center sm:p-5">
             <h2 className="font-display text-xl font-normal text-ink">
-              Access Code Ledger ({filteredCodes.length})
+              {t.admin.ledgerTitle(filteredCodes.length)}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
@@ -533,24 +540,30 @@ export default function Admin() {
                   type="search"
                   value={codeSearch}
                   onChange={(event) => setCodeSearch(event.target.value)}
-                  placeholder="Filter code or note…"
+                  placeholder={t.admin.filterPlaceholder}
                   className="input-field w-48 pl-8 text-xs"
                 />
               </div>
               <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5">
-                {(["all", "unused", "redeemed"] as const).map((status) => (
+                {(
+                  [
+                    ["all", t.admin.filterAll],
+                    ["unused", t.admin.filterUnused],
+                    ["redeemed", t.admin.filterRedeemed],
+                  ] as const
+                ).map(([status, label]) => (
                   <button
                     key={status}
                     type="button"
                     onClick={() => setCodeStatusFilter(status)}
                     aria-pressed={codeStatusFilter === status}
-                    className={`min-h-[30px] cursor-pointer rounded-md px-2.5 text-xs font-medium capitalize transition-colors ${
+                    className={`min-h-[30px] cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors ${
                       codeStatusFilter === status
                         ? "bg-pine text-surface"
                         : "text-secondary hover:text-ink"
                     }`}
                   >
-                    {status}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -561,12 +574,12 @@ export default function Admin() {
             <table className="w-full min-w-[680px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-hairline bg-raised font-mono uppercase tracking-wider text-secondary">
-                  <th className="px-4 py-3 font-medium">Preview</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Credits</th>
-                  <th className="px-4 py-3 font-medium">Price</th>
-                  <th className="px-4 py-3 font-medium">Note</th>
-                  <th className="px-4 py-3 font-medium">Created</th>
+                  <th className="px-4 py-3 font-medium">{t.admin.colPreview}</th>
+                  <th className="px-4 py-3 font-medium">{t.admin.colStatus}</th>
+                  <th className="px-4 py-3 font-medium">{t.admin.colCredits}</th>
+                  <th className="px-4 py-3 font-medium">{t.admin.colPrice}</th>
+                  <th className="px-4 py-3 font-medium">{t.admin.colNote}</th>
+                  <th className="px-4 py-3 font-medium">{t.admin.colCreated}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
@@ -583,7 +596,7 @@ export default function Admin() {
                             : "bg-raised text-secondary"
                         }`}
                       >
-                        {row.status}
+                        {row.status === "redeemed" ? t.admin.filterRedeemed : t.admin.filterUnused}
                       </span>
                     </td>
                     <td className="tabular px-4 py-3 font-mono text-ink">{row.credits}</td>
@@ -595,7 +608,7 @@ export default function Admin() {
                 {!filteredCodes.length && (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-muted">
-                      No matching codes.
+                      {t.admin.noMatchingCodes}
                     </td>
                   </tr>
                 )}

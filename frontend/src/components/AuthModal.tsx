@@ -8,6 +8,7 @@ import {
   setUserToken,
   type AuthResponse,
 } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 import { useModalFocusTrap } from "./useModalFocusTrap";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
+  const { t } = useLanguage();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [identifier, setIdentifier] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -51,7 +53,7 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
       onAuthenticated(response, mode);
       onClose();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Authentication failed. Please try again.");
+      setError(caught instanceof ApiError ? caught.message : t.authModal.errAuthFailed);
     } finally {
       setLoading(false);
     }
@@ -76,13 +78,13 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
       >
         <div className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <h2 id="auth-modal-title" className="font-display text-xl font-medium text-ink">
-            {mode === "login" ? "Sign in to save matrices" : "Create research account"}
+            {mode === "login" ? t.authModal.titleLogin : t.authModal.titleRegister}
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors duration-150 ease-archival hover:bg-raised hover:text-ink"
-            aria-label="Close"
+            aria-label={t.common.close}
           >
             <X size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
@@ -92,8 +94,8 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
           <div className="mb-4 grid grid-cols-2 rounded-lg border border-hairline bg-canvas p-0.5" role="tablist">
             {(
               [
-                ["login", "Sign in"],
-                ["register", "Register"],
+                ["login", t.authModal.tabLogin],
+                ["register", t.authModal.tabRegister],
               ] as const
             ).map(([tab, label]) => (
               <button
@@ -115,14 +117,13 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
           </div>
 
           <p className="mb-4 text-xs leading-relaxed text-secondary">
-            Optional account — keeps your Literature Matrix history accessible across devices.
-            Existing session matrices attach automatically.
+            {t.authModal.intro}
           </p>
 
           <form onSubmit={submit} className="space-y-3.5">
             <div>
               <label htmlFor="auth-identifier" className="field-label">
-                Email or username
+                {t.authModal.identifierLabel}
               </label>
               <input
                 id="auth-identifier"
@@ -131,7 +132,7 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
                 minLength={3}
                 maxLength={120}
                 autoComplete="username"
-                placeholder="name@university.edu or username"
+                placeholder={t.authModal.identifierPlaceholder}
                 value={identifier}
                 onChange={(event) => setIdentifier(event.target.value)}
                 className="input-field"
@@ -142,7 +143,7 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
             {mode === "register" && (
               <div>
                 <label htmlFor="auth-name" className="field-label">
-                  Display name (optional)
+                  {t.authModal.displayNameLabel}
                 </label>
                 <input
                   id="auth-name"
@@ -160,7 +161,7 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
 
             <div>
               <label htmlFor="auth-password" className="field-label">
-                Password {mode === "register" ? "(min. 8 characters)" : ""}
+                {t.authModal.passwordLabel} {mode === "register" ? t.authModal.passwordHint : ""}
               </label>
               <div className="relative">
                 <input
@@ -179,7 +180,7 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t.authModal.hidePassword : t.authModal.showPassword}
                 >
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -195,16 +196,16 @@ export default function AuthModal({ open, onClose, onAuthenticated }: Props) {
             <button type="submit" className="btn-primary w-full" disabled={loading}>
               {loading
                 ? mode === "register"
-                  ? "Creating account…"
-                  : "Signing in…"
+                  ? t.authModal.submittingRegister
+                  : t.authModal.submittingLogin
                 : mode === "register"
-                  ? "Create account"
-                  : "Sign in"}
+                  ? t.authModal.submitRegister
+                  : t.authModal.submitLogin}
             </button>
           </form>
 
           <p className="mt-4 border-t border-hairline pt-3 font-mono text-[11px] text-muted">
-            Password hashed locally with scrypt · Delete account &amp; data anytime (UU PDP).
+            {t.authModal.footerNote}
           </p>
         </div>
       </div>

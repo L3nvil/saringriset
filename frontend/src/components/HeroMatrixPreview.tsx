@@ -1,8 +1,9 @@
 import { memo, useState } from "react";
+import type { RoleKey } from "../lib/api";
+import { useLanguage } from "../lib/i18n";
 
 interface SampleRoleCell {
-  role: string;
-  short: string;
+  roleKey: RoleKey;
   quote: string;
   page: number;
   confidence: number;
@@ -26,40 +27,35 @@ const SAMPLE_PAPERS: SamplePaper[] = [
     pages: 11,
     cells: [
       {
-        role: "Background",
-        short: "Background",
+        roleKey: "BACKGROUND",
         quote:
           "Catatan klinis rawat jalan di puskesmas masih didominasi teks bebas sehingga menyulitkan rekapitulasi diagnosis berkala.",
         page: 2,
         confidence: 91,
       },
       {
-        role: "Objective",
-        short: "Objective",
+        roleKey: "OBJECTIVE",
         quote:
           "Penelitian ini membandingkan kinerja TF-IDF LinearSVM dan IndoBERT pada pelabelan lima kategori ringkasan klinis.",
         page: 2,
         confidence: 94,
       },
       {
-        role: "Methods",
-        short: "Methods",
+        roleKey: "METHODS",
         quote:
           "Sebanyak 2.400 catatan teranonimisasi dibagi dengan skema validasi silang lima lipatan tanpa kebocoran pasien.",
         page: 4,
         confidence: 88,
       },
       {
-        role: "Results",
-        short: "Results",
+        roleKey: "RESULTS",
         quote:
           "Model IndoBERT mencapai macro-F1 sebesar 0,864 pada uji terpisah, mengungguli baseline TF-IDF sebesar 4,2 poin persentase.",
         page: 7,
         confidence: 93,
       },
       {
-        role: "Conclusions",
-        short: "Conclusions",
+        roleKey: "CONCLUSIONS",
         quote:
           "Evaluasi pada rumah sakit rujukan lain masih diperlukan karena variasi singkatan lokal belum terwakili penuh.",
         page: 9,
@@ -75,40 +71,35 @@ const SAMPLE_PAPERS: SamplePaper[] = [
     pages: 14,
     cells: [
       {
-        role: "Background",
-        short: "Background",
+        roleKey: "BACKGROUND",
         quote:
           "Abstractive summarizers frequently alter numerical outcomes when condensing randomized controlled trial reports.",
         page: 1,
         confidence: 92,
       },
       {
-        role: "Objective",
-        short: "Objective",
+        roleKey: "OBJECTIVE",
         quote:
           "We evaluate whether lightweight linear classifiers with positional cues preserve exact evidentiary sentences at low latency.",
         page: 2,
         confidence: 89,
       },
       {
-        role: "Methods",
-        short: "Methods",
+        roleKey: "METHODS",
         quote:
           "Sentences from 20,000 PubMed RCT abstracts were encoded using word bigrams concatenated with relative document position.",
         page: 5,
         confidence: 95,
       },
       {
-        role: "Results",
-        short: "Results",
+        roleKey: "RESULTS",
         quote:
           "SciBERT document-level modeling achieved 93.25% test accuracy while TF-IDF LinearSVM ran in 2.2 ms on standard CPU hardware.",
         page: 8,
         confidence: 96,
       },
       {
-        role: "Conclusions",
-        short: "Conclusions",
+        roleKey: "CONCLUSIONS",
         quote:
           "Restricting output to source-anchored spans eliminates citation fabrication while keeping audit overhead minimal.",
         page: 12,
@@ -125,6 +116,7 @@ function dotClass(confidence: number): string {
 }
 
 const HeroMatrixPreview = memo(function HeroMatrixPreview() {
+  const { t, roleShort, pageTag } = useLanguage();
   const [paperIndex, setPaperIndex] = useState(0);
   const [activeRoleIndex, setActiveRoleIndex] = useState(3);
 
@@ -134,15 +126,15 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
   return (
     <div
       className="surface-card overflow-hidden"
-      aria-label="Interactive Literature Matrix preview"
+      aria-label={t.heroPreview.ariaLabel}
     >
       {/* Top bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-raised px-4 py-2.5">
         <span className="font-mono text-xs text-secondary tabular">
-          Output Preview · 2 PDF · 5 Roles
+          {t.heroPreview.headerBar}
         </span>
         <span className="font-mono text-xs text-muted">
-          Exports: .xlsx · .docx · .bib · .ris
+          {t.heroPreview.exportsBar}
         </span>
       </div>
 
@@ -165,7 +157,7 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium text-ink">{item.title}</p>
                 <p className="mt-0.5 text-[11px] text-secondary">
-                  {item.meta} · {item.pages}p
+                  {item.meta} · {t.common.pageCountShort(item.pages)}
                 </p>
               </div>
               <span className="shrink-0 rounded-md bg-raised px-1.5 py-0.5 font-mono text-[11px] text-secondary">
@@ -178,12 +170,12 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
 
       {/* Role tabs + focused verbatim quote */}
       <div className="p-4">
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Rhetorical role">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t.benchmark.colRole}>
           {paper.cells.map((cell, idx) => {
             const active = idx === activeRoleIndex;
             return (
               <button
-                key={cell.role}
+                key={cell.roleKey}
                 type="button"
                 role="tab"
                 aria-selected={active}
@@ -194,7 +186,7 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
                     : "border-action-border bg-white text-pine-ink shadow-btn hover:border-action-border-hover hover:bg-pine-soft"
                 }`}
               >
-                <span>{cell.role}</span>
+                <span>{roleShort(cell.roleKey)}</span>
                 <span
                   className={`font-mono text-[11px] tabular ${
                     active ? "text-white/80" : "text-muted"
@@ -212,10 +204,10 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-secondary">
-                  {activeCell.role}
+                  {roleShort(activeCell.roleKey)}
                 </span>
                 <div className="flex items-center gap-2.5">
-                  <span className="folio-tag">[p. {activeCell.page}]</span>
+                  <span className="folio-tag">{pageTag(activeCell.page)}</span>
                   <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary tabular">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${dotClass(activeCell.confidence)}`}
@@ -230,7 +222,7 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
               </blockquote>
             </div>
             <p className="mt-4 font-mono text-xs text-muted">
-              {paper.meta} · {paper.pages}p · Substring verified
+              {paper.meta} · {t.common.pageCountShort(paper.pages)} · {t.heroPreview.substringVerified}
             </p>
           </div>
 
@@ -239,16 +231,16 @@ const HeroMatrixPreview = memo(function HeroMatrixPreview() {
               const active = idx === activeRoleIndex;
               return (
                 <button
-                  key={cell.role}
+                  key={cell.roleKey}
                   type="button"
                   onClick={() => setActiveRoleIndex(idx)}
                   className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs transition-colors duration-150 ease-archival ${
                     active ? "bg-surface font-medium text-ink" : "text-secondary hover:text-ink"
                   }`}
                 >
-                  <span className="truncate">{cell.short}</span>
+                  <span className="truncate">{roleShort(cell.roleKey)}</span>
                   <span className="flex shrink-0 items-center gap-2.5 font-mono text-xs tabular">
-                    <span className="text-muted">[p. {cell.page}]</span>
+                    <span className="text-muted">{pageTag(cell.page)}</span>
                     <span className="w-8 text-right text-ink">{cell.confidence}%</span>
                   </span>
                 </button>
